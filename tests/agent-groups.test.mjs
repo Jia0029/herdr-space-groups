@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { countGroupStatuses, exceedsDragThreshold, groupAgents, groupBadgeColor, groupHeadingLayout, groupMoveApplied, hasNewAttention, machineSections, orderMachines, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, trackAgentState } from "../mods/agent-groups/agentgroups.js";
+import { countGroupStatuses, exceedsDragThreshold, groupAgents, groupBadgeColor, groupFrameColor, groupHeadingBackground, groupHeadingLayout, groupMoveApplied, hasNewAttention, machineSections, orderMachines, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, trackAgentState } from "../mods/agent-groups/agentgroups.js";
 import { orderMachines as orderSpaceMachines } from "../mods/space-groups/groups.js";
 
 const space = (id, name, { machine = null, named = true } = {}) => ({ id, name, machine, named });
@@ -118,24 +118,50 @@ test("Agents 完成徽章在 Win98 等主题的 done 为蓝色时回退为绿色
   assert.equal(groupBadgeColor({ ...win98, chrome: "#101114" }, "done"), "#79dfa1");
 });
 
-test("Agents 色条上下留出同样间距，普通和高亮标题均保留 30 px 命中区域", () => {
-  const options = { width: 260, framed: false, foldedCount: null, hasNews: false, blocked: false };
+test("Agents 组框优先使用可辨认的中性主题边框，按实际透明度比较", () => {
+  assert.equal(groupFrameColor({ chrome: "#f0f0f0", input: "#00000033" }), "#00000033");
+  assert.equal(groupFrameColor({ chrome: "#181a1d", input: "#ffffff05", border: "#ffffff33" }), "#ffffff33");
+});
+
+test("Agents 组框在淡色、过强和缺失主题边框时混合中性色", () => {
+  assert.equal(groupFrameColor({ chrome: "#f0f0f0", input: "#0000000c" }), "#adadad");
+  assert.equal(groupFrameColor({ chrome: "#101010", input: "#ffffff", border: "#303090" }), "#535353");
+  assert.equal(groupFrameColor({ chrome: "transparent" }), "#595a5c");
+});
+
+test("Agents 普通和状态标题栏均有底色，悬停增强底色", () => {
+  const light = { chrome: "#f0f0f0" };
+  assert.deepEqual(groupHeadingBackground(light), { normal: "#e2e2e2", hover: "#d9d9d9" });
+  assert.deepEqual(groupHeadingBackground({ chrome: "#101010", raised: "#252525" }),
+    { normal: "#252525", hover: "#2e2e2e" });
+  assert.deepEqual(groupHeadingBackground(light, "#174b95"), { normal: "#dae0e7", hover: "#cbd4e1" });
+});
+
+test("Agents 带框标题无论有无状态都保留 30 px 命中区域和统一内距", () => {
+  const options = { width: 260, framed: true, foldedCount: null, hasNews: false, blocked: false };
   const neutral = groupHeadingLayout({ ...options, badges: [] });
   const active = groupHeadingLayout({ ...options, badges: [{ width: 24, labelWidth: 40 }] });
-  assert.deepEqual(neutral, { height: 30, inset: 0, paddingX: 8, showLabel: true, stacked: false });
-  assert.deepEqual(active, { height: 30, inset: 2, paddingX: 10, showLabel: true, stacked: false });
+  assert.deepEqual(neutral, { height: 30, paddingX: 10, showLabel: true, stacked: false });
+  assert.deepEqual(active, neutral);
   assert.equal(rowPlacement({ local_position: { y: 15 }, bounds: { height: active.height } }), "after");
 });
 
-test("Agents 折叠指标占用空间时堆叠窄栏徽章，保持色条的对称间距", () => {
+test("Agents 组框的两条边和标题内距计入徽章预算", () => {
+  const options = { width: 164, framed: true, foldedCount: null, hasNews: false, blocked: false,
+    badges: [{ width: 24, labelWidth: 40 }] };
+  assert.equal(groupHeadingLayout(options).showLabel, false);
+  assert.equal(groupHeadingLayout({ ...options, width: 165 }).showLabel, true);
+});
+
+test("Agents 折叠指标占用空间时堆叠窄栏徽章，标题高度不变", () => {
   const badges = [{ width: 24, labelWidth: 40 }, { width: 24, labelWidth: 28 }];
   const folded = { framed: true, foldedCount: 3, hasNews: true, blocked: true, badges };
   assert.deepEqual(groupHeadingLayout({ ...folded, width: 160 }),
-    { height: 30, inset: 2, paddingX: 10, showLabel: false, stacked: true });
+    { height: 30, paddingX: 10, showLabel: false, stacked: true });
   assert.deepEqual(groupHeadingLayout({ ...folded, width: 210 }),
-    { height: 30, inset: 2, paddingX: 10, showLabel: false, stacked: false });
+    { height: 30, paddingX: 10, showLabel: false, stacked: false });
   assert.deepEqual(groupHeadingLayout({ ...folded, width: 260, foldedCount: null, hasNews: false, blocked: false }),
-    { height: 30, inset: 2, paddingX: 10, showLabel: true, stacked: false });
+    { height: 30, paddingX: 10, showLabel: true, stacked: false });
 });
 
 test("折叠后变 done 或 blocked 时显示小点，子 Agent 也纳入判断", () => {

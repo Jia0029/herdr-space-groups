@@ -146,15 +146,19 @@ remote machine labels and the compact rail work as in the built-in panel.
 
 In the wide **Grouped by space** view, drag a group heading to another
 heading on the same machine. The upper half inserts before the target
-group and the lower half inserts after it. This moves all spaces in the
+group and the lower half inserts after it. The insertion line appears just
+outside the target frame. This moves all spaces in the
 source group, including those without agents, and preserves their names.
 The new order also appears in Spaces. Pinned and Priority groups and the
 compact rail keep their existing controls.
 
-When the wide grouped list contains agents from multiple machines, each
-machine heading and its groups sit inside a rounded border, in the order
-saved by Spaces. The heading identifies the machine for the rows inside.
-Use the machine headings in Spaces to reorder machines.
+In the wide grouped list, each group, including Pinned, has its own rounded
+frame and a bold full-width title bar. An open group shows a divider below
+its title and indents agent rows, including their selection and hover
+backgrounds. The indent shrinks below 220 px. A folded group's frame wraps
+its title alone. When the list spans multiple machines, machine labels sit
+above their groups in the order saved by Spaces. Use the machine headings
+in Spaces to reorder machines.
 
 The wide Agents toolbar has a **Show/hide Spaces** button when the layout
 contains a `spaces` block. Herdr remembers that block's visibility.
@@ -166,8 +170,9 @@ In **Grouped by space**, each unpinned group heading shows a blue **工作中**
 (working) badge and a green **完成** (unread completion) badge for nonzero
 counts, both open and folded. The heading name, background tint and left
 stripe use the same status color, with working taking precedence. The name
-and indicators are vertically centered in the tint, with an even gap above
-and below inside the heading's 30 px row. Individual agent and sub-agent
+and indicators are vertically centered in the 30 px title bar. The bar has
+a neutral background when idle, and hovering deepens the header background.
+Individual agent and sub-agent
 spinners use the working badge's blue, including in Priority and the compact
 rail. The counts include each live
 descendant once per group by address. Sub-agent completion belongs to its
@@ -217,14 +222,16 @@ Windows 的 Herdr 主目录默认为 `%USERPROFILE%\.config\herdr-app`。如果�
 同一空间在组内有多条顶层 Agent 行时，保留副标题以便区分。
 宽栏内可拖动组标题到同机器另一组标题的上半区或下半区，调整整组空间的顺序。没有 Agent
 的同组空间也会随组移动，空间名称不变。Pinned、Priority 和窄栏没有这个拖动操作。
-宽栏 Grouped 视图有多台机器的 Agent 时，各机器的标题与分组一起显示在圆角框内，
-框内顶层 Agent 行由标题标识所属机器，顺序与 Spaces 一致。
+宽栏 Grouped 视图中，每个组（含 Pinned）各用一个圆角框，标题栏贴着框顶。展开时
+标题下有分隔线，对话行连同选中和悬停底色一起缩进，低于 220 px 时缩进减半。
+折叠时框内只留标题栏。多机视图中机器名称显示在组框上方，机器顺序与 Spaces 一致。
 布局有 `spaces` 块时，宽栏 Agents 标题旁的按钮可以显示或隐藏 Spaces，Herdr 会记住
 显示状态。也可以在 `keys.json` 的 `global` 中绑定 `layout.toggle:spaces`，
 推荐 macOS 用 `Cmd+Shift+S`，Windows 用 `Ctrl+Shift+S`。
 **Grouped by space** 的普通组在展开和折叠时都显示蓝色「工作中」和绿色「完成」徽章。
-组名、标题底色和左竖条优先显示蓝色。组名和状态指标在色条内垂直居中，色条上下等距，
-标题行高度不变。单个 Agent 和子 Agent 的工作中转圈也使用同样的蓝色，涵盖 Priority
+组名、标题底色和左竖条优先显示蓝色。粗体组名和状态指标在标题栏内垂直居中。
+无活动徽章时标题栏用中性底色，悬停略加深并提示点击展开或收起。标题行高度不变。
+单个 Agent 和子 Agent 的工作中转圈也使用同样的蓝色，涵盖 Priority
 和窄轨道。计数包含顶层及存活子 Agent，同一组内按地址去重，
 子 Agent 的 Done 归父 Agent。空间不够时徽章显示图标和数字，悬停显示完整文字。
 折叠时保留成员数和 Blocked 的「!」。若有 Agent 或已知子 Agent 新进入 Done 或

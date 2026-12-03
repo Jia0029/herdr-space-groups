@@ -101,6 +101,48 @@ const luminance = (channels) => channels.reduce((sum, channel, i) => {
   return sum + [0.2126, 0.7152, 0.0722][i] * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 }, 0);
 
+const mix = (base, color, alpha) => base.map((channel, i) => channel * (1 - alpha) + color[i] * alpha);
+const hexColor = (channels) => "#" + channels.map((c) => Math.round(c).toString(16).padStart(2, "0")).join("");
+const contrast = (a, b) => {
+  const first = luminance(a) + 0.05;
+  const second = luminance(b) + 0.05;
+  return Math.max(first, second) / Math.min(first, second);
+};
+
+function overChrome(token, chrome) {
+  const color = rgb(token);
+  if (!color) return null;
+  const alpha = token.length === 9 ? parseInt(token.slice(7), 16) / 255 : 1;
+  return mix(chrome, color, alpha);
+}
+
+export function groupFrameColor(t) {
+  const chrome = rgb(t.chrome) ?? [24, 26, 29];
+  for (const token of [t.input, t.border]) {
+    const color = overChrome(token, chrome);
+    if (!color) continue;
+    const ratio = contrast(chrome, color);
+    if (ratio >= 1.55 && ratio <= 2.8 && Math.max(...color) - Math.min(...color) <= 32) return token;
+  }
+  const neutral = luminance(chrome) < 0.18 ? 255 : 0;
+  return hexColor(mix(chrome, [neutral, neutral, neutral], 0.28));
+}
+
+export function groupHeadingBackground(t, statusColor) {
+  const chrome = rgb(t.chrome) ?? [24, 26, 29];
+  const status = rgb(statusColor);
+  if (status) return {
+    normal: hexColor(mix(chrome, status, 0.10)),
+    hover: hexColor(mix(chrome, status, 0.17)),
+  };
+  const neutral = luminance(chrome) < 0.18 ? 255 : 0;
+  const ink = [neutral, neutral, neutral];
+  const raised = overChrome(t.raised, chrome);
+  const ratio = raised ? contrast(chrome, raised) : 0;
+  const background = ratio >= 1.08 && ratio <= 1.4 ? raised : mix(chrome, ink, 0.06);
+  return { normal: hexColor(background), hover: hexColor(mix(background, ink, 0.04)) };
+}
+
 export function groupBadgeColor(t, status, rowColor) {
   const working = status === "working";
   const chrome = rgb(t.chrome);
@@ -116,19 +158,17 @@ export function groupBadgeColor(t, status, rowColor) {
     if (!rightHue) continue;
     const row = rgb(rowColor) ?? color;
     // Contrast against the two tints composited on the sidebar.
-    const ink = luminance(color) + 0.05;
-    const fill = luminance(chrome.map((c, i) => (c * 0.90 + row[i] * 0.10) * 0.86 + color[i] * 0.14)) + 0.05;
-    if (Math.max(ink, fill) / Math.min(ink, fill) >= 4.5) return token;
+    const fill = mix(mix(chrome, row, 0.10), color, 0.14);
+    if (contrast(color, fill) >= 4.5) return token;
   }
   return fallback;
 }
 
 export function groupHeadingLayout({ width, framed, foldedCount, hasNews, blocked, badges }) {
   const height = 30;
-  const inset = badges.length ? 2 : 0;
-  const paddingX = badges.length ? 10 : 8;
-  // Reserve space for the name and folded indicators before giving badges text.
-  const listInsets = 16 + 8 + (framed ? 10 : 0);
+  const paddingX = framed ? 10 : 8;
+  // List padding, scrollbar and two frame edges, followed by heading padding and controls.
+  const listInsets = 16 + 8 + (framed ? 2 : 0);
   const headingWidth = 2 * paddingX + 11 + 36 + 8;
   const foldedWidth = (foldedCount === null ? 0 : 4 + String(foldedCount).length * 8)
     + (hasNews ? 4 + 6 : 0) + (blocked ? 4 + 14 : 0);
@@ -137,7 +177,7 @@ export function groupHeadingLayout({ width, framed, foldedCount, hasNews, blocke
   const compactWidth = badges.reduce((sum, badge) => sum + badge.width, 0) + (double ? 3 : 0);
   const fullWidth = badges.reduce((sum, badge) => sum + badge.labelWidth, compactWidth);
   return {
-    height, inset, paddingX,
+    height, paddingX,
     showLabel: fullWidth <= badgeRoom,
     stacked: double && compactWidth > badgeRoom,
   };

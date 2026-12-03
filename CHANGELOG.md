@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+
+- Frame each Grouped by space group, including Pinned, with a rounded border
+  and a full-width title bar. Folded groups retain only the title bar.
+- Indent agent rows below the bold title and its divider. Use a smaller
+  indent below 220 px, and keep machine headings as labels above the groups.
+- Show the group drag insertion line outside the target frame.
+
 ## 0.6.1
 
 - Center the name, chevron and status indicators vertically in highlighted

@@ -8,7 +8,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, notify } from "herdr";
-import { countGroupStatuses, exceedsDragThreshold, groupAgents, groupBadgeColor, groupHeadingLayout, groupMoveApplied, hasNewAttention, kidStatus, machineSections, MACHINE_ORDER_KEY, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, trackAgentState } from "./agentgroups.js";
+import { countGroupStatuses, exceedsDragThreshold, groupAgents, groupBadgeColor, groupFrameColor, groupHeadingBackground, groupHeadingLayout, groupMoveApplied, hasNewAttention, kidStatus, machineSections, MACHINE_ORDER_KEY, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, trackAgentState } from "./agentgroups.js";
 
 const SORT_KEY = "agent-groups.sort";
 const FOLDED_KEY = "agent-groups.folded";
@@ -72,6 +72,8 @@ const GROUP_BADGES = [
   { status: "working", label: "工作中", icon: "spinner" },
   { status: "done", label: "完成", icon: "check" },
 ];
+const GROUP_RADIUS = 8;
+const GROUP_GAP = 8;
 
 function groupBadge(id, badge, showLabel, stacked) {
   const label = `${badge.count} ${badge.label}`;
@@ -491,15 +493,13 @@ export default class Agents extends View {
     }
     setAgentOrder((collapsed ? list : groups.flatMap((g) => g.members)).map((a) => a.address));
 
+    const frameColor = grouped ? groupFrameColor(t) : null;
     // Heading badges summarize the whole group, even when its rows are folded.
-    const header = (g) => {
-      const foldedAt = this.foldedAt.get(g.id);
-      const open = foldedAt === undefined;
-      const draggable = !byPriority && g.id !== "pinned";
-      const placement = draggable && this.drag?.over?.id === g.id ? this.drag.over.placement : null;
+    const header = (g, open) => {
+      const draggable = grouped && g.id !== "pinned";
       const hasNews = !open && hasNewAttention(
         g.members.flatMap((a) => [a.address, ...kids.get(a.address).map(({ t }) => t.address)]),
-        this.changed, foldedAt,
+        this.changed, this.foldedAt.get(g.id),
       );
       const top = g.members.reduce((m, a) => ((RANK[a.status] ?? 0) > (RANK[m] ?? 0) ? a.status : m), null);
       const foldedStatus = !open && !byPriority && (draggable ? top === "blocked" : top !== "idle") ? top : null;
@@ -513,66 +513,72 @@ export default class Agents extends View {
         width: 16 + String(counts[badge.status]).length * 8,
         labelWidth: 4 + badge.label.length * 12,
       }));
-      const { height, inset, paddingX, showLabel, stacked } = groupHeadingLayout({
-        width, framed: sections.length > 1, foldedCount: open ? null : g.members.length,
+      const { height, paddingX, showLabel, stacked } = groupHeadingLayout({
+        width, framed: grouped, foldedCount: open ? null : g.members.length,
         hasNews, blocked: foldedStatus === "blocked", badges,
       });
-      // The outer row owns the drag bounds and insertion line. Inset the tinted content evenly.
-      const content = h_flex().relative().w_full().h(height - 2 * inset).flex_none()
-        .px(paddingX).gap(rowColor ? 4 : 6).items_center()
-        .when(!rowColor, (el) => el.pt(8))
-        .when(Boolean(rowColor), (el) => el.bg(rowColor + "1a").rounded(5)
-          .child(div().absolute().left(0).top(0).bottom(0).w(3).rounded(2).bg(rowColor)))
+      const colors = grouped ? groupHeadingBackground(t, rowColor) : null;
+      return h_flex()
+        .id(g.id).relative().h(height).flex_none().items_center()
+        .px(paddingX).gap(grouped ? 4 : 6).text_size(11).font_semibold().cursor_pointer()
+        .when(grouped, (el) => el.w_full().bg(colors.normal).font_bold().rounded_t(GROUP_RADIUS - 1)
+          .tooltip(open ? "点击收起" : "点击展开")
+          .when(!open, (heading) => heading.rounded_b(GROUP_RADIUS - 1))
+          .when(open, (heading) => heading.child(div().absolute().left(0).right(0).bottom(0).h(1).bg(frameColor)))
+          .when(Boolean(rowColor), (heading) => heading.child(div().absolute().left(2).top(4).bottom(4).w(3).rounded(2).bg(rowColor))))
+        .when(!grouped, (el) => el.pt(8))
+        .when(!this.drag?.moved, (el) => el.hover((s) => grouped ? s.bg(colors.hover) : s.text_color(t.foreground)))
+        .when(!draggable, (el) => el.on_click((_e, cx) => {
+          this.foldGroup(g.id);
+          cx.notify();
+        }))
+        .when(draggable, (el) => this.trackGroupDrag(el, g.id))
         .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none().text_color(t.dim))
-        .child(div().flex_1().min_w(0).truncate().text_color(rowColor ?? t[g.status] ?? t.dim).child(g.label))
+        .child(div().flex_1().min_w(0).truncate().text_color(rowColor ?? (grouped ? t.muted : t[g.status] ?? t.dim)).child(g.label))
         .when(badges.length > 0, (el) => el.child((stacked ? v_flex() : h_flex())
           .flex_none().items_end().gap(stacked ? 1 : 3)
           .children(badges.map((badge) => groupBadge(g.id, badge, showLabel, stacked)))))
         .when(byPriority || !open, (el) => el.child(div().flex_none().text_color(t.dim).child(String(g.members.length))))
         .when(hasNews, (el) => el.child(div().size(6).flex_none().rounded(3).bg(t.accent)))
         .when(Boolean(foldedStatus), (el) => el.child(this.status(t, { status: foldedStatus }, true, t.working)));
-      return v_flex()
-        .id(g.id)
-        .relative()
-        .h(height)
-        .flex_none()
-        .justify_center()
-        .text_size(11)
-        .font_semibold()
-        .cursor_pointer()
-        .when(!this.drag?.moved, (el) => el.hover((s) => s.text_color(t.foreground)))
-        .when(!draggable, (el) => el.on_click((_e, cx) => {
-          this.foldGroup(g.id);
-          cx.notify();
-        }))
-        .when(draggable, (el) => this.trackGroupDrag(el, g.id))
-        .when(draggable && this.drag?.moved && this.drag.id === g.id, (el) => el.opacity(0.5))
-        .child(content)
-        .when(Boolean(placement), (el) => el.child(div().absolute().left(0).right(0).h(2).bg(t.accent)
-          .when(placement === "before", (line) => line.top(0))
-          .when(placement === "after", (line) => line.bottom(0))));
     };
-    const groupRows = (g, i) => {
+    const priorityRows = (g, i) => {
+      const open = !this.foldedAt.has(g.id);
       const items = [];
       if (i > 0) items.push(div().h(1).flex_none().mt(5).mx(8).bg(t.border));
-      items.push(header(g));
-      if (!this.foldedAt.has(g.id)) items.push(...g.members.flatMap(withKids));
+      items.push(header(g, open));
+      if (open) items.push(...g.members.flatMap(withKids));
       return items;
     };
-    const machineBox = (section, i) => v_flex()
+    const groupFrame = (g) => {
+      const open = !this.foldedAt.has(g.id);
+      const placement = this.drag?.over?.id === g.id ? this.drag.over.placement : null;
+      // Draw the drop cue as a sibling of the clipped frame, on the outside edge.
+      return v_flex().id(`agent-frame-${g.id}`).relative().w_full().flex_none()
+        .child(v_flex().w_full().flex_none().border(1).border_color(frameColor).rounded(GROUP_RADIUS).overflow_hidden()
+          .when(this.drag?.moved && this.drag.id === g.id, (el) => el.opacity(0.5))
+          .child(header(g, open))
+          .when(open, (el) => el.child(v_flex().w_full().flex_none().pl(width < 220 ? 6 : 12).pr(2).pt(2).pb(4)
+            .children(g.members.flatMap(withKids)))))
+        .when(Boolean(placement), (el) => el.child(div().absolute().left(0).right(0).h(2).bg(t.accent)
+          .when(placement === "before", (line) => line.top(-2))
+          .when(placement === "after", (line) => line.bottom(-2))));
+    };
+    const machineSection = (section) => v_flex()
       .id(`agent-machine-${JSON.stringify(section.machine)}`)
-      .w_full().flex_none().p(4).border(1).border_color(t.border).rounded(8)
-      .when(i > 0 || Boolean(pinnedGroup), el => el.mt(8))
-      .child(div().h(22).flex_none().px(8).pt(5).truncate().text_size(10.5).text_color(t.muted).child(section.title))
-      .children(section.groups.flatMap(groupRows));
+      .w_full().flex_none().gap(GROUP_GAP)
+      .child(div().h(16).flex_none().px(2).truncate().text_size(10.5).text_color(t.muted).child(section.title))
+      .children(section.groups.map(groupFrame));
 
     let rows;
     if (collapsed) {
       rows = list.flatMap(withKids);
+    } else if (byPriority) {
+      rows = groups.flatMap(priorityRows);
     } else if (sections.length > 1) {
-      rows = [...(pinnedGroup ? groupRows(pinnedGroup, 0) : []), ...sections.map(machineBox)];
+      rows = [...(pinnedGroup ? [groupFrame(pinnedGroup)] : []), ...sections.map(machineSection)];
     } else {
-      rows = groups.flatMap(groupRows);
+      rows = groups.map(groupFrame);
     }
 
     return v_flex()
@@ -619,6 +625,7 @@ export default class Agents extends View {
         el.child(div().px(12).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
       )
       .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always")
+        .when(grouped, (el) => el.gap(GROUP_GAP).py(2))
         .on_mouse_move((e, cx) => this.moveGroupDrag(e, cx, null))
         .on_mouse_up("left", (_e, cx) => this.cancelGroupDrag(cx))
         .on_mouse_down_out((_e, cx) => this.cancelGroupDrag(cx))

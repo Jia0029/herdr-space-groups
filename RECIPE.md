@@ -33,14 +33,18 @@ prefix on a machine. Its rows show the short space name and agent detail.
 - The optional Agents panel keeps the shipped 41 px toolbar and 30 px agent
   rows. Grouped by space headings show rounded blue **工作中** and green
   **完成** badges for nonzero counts, with a rotating spinner or check mark.
-  The heading name, tint and 3 px stripe follow the working badge when
-  both badges appear. The 30 px heading has a 26 px tinted band with 2 px
-  clear above and below. Center the left-aligned name, chevron, badges and
-  folded indicators vertically in that band. Individual working spinners
-  share the working badge color, including in Priority and the compact rail.
-  A folded Agents header can show a
-  separate 6 px accent dot. Muted 22 px machine headings separate Grouped
-  sections when agents in that list span multiple machines.
+  Each Grouped by space group, including Pinned, has a 1 px neutral border
+  with 8 px corner radii and an 8 px gap between frames. The 30 px title bar
+  hugs the top of the frame with a neutral tint, a bold 11 px title and a
+  chevron. Center all title content vertically. The name, tint and 3 px
+  stripe follow the working badge when both badges appear. Hover deepens
+  the title bar color and shows the fold action. An open group has a 1 px
+  divider below the title and 4 px under its last row. Indent all agent
+  rows by 12 px, or 6 px below 220 px, with sub-agent rows keeping their
+  extra indentation. A folded group frames only its title and can show a
+  separate 6 px accent dot. Machine labels sit above their groups.
+  Individual working spinners share the working badge color, including in
+  Priority and the compact rail.
 
 ## How it behaves
 
@@ -94,7 +98,7 @@ prefix on a machine. Its rows show the short space name and agent detail.
   appears when a folded group has a new, still-current Done or Blocked
   state. Click the header to open the group and clear its fold time.
 - Drag an Agents group heading in the wide Grouped by space view. Another
-  heading on the same machine shows a line above or below its title
+  heading on the same machine shows a line outside the top or bottom of its frame
   according to the pointer's position. All the source group's spaces
   move together with their names intact. Dropping on itself leaves the
   group as it was. Pinned and Priority headings and the rail keep their
@@ -203,6 +207,9 @@ prefix on a machine. Its rows show the short space name and agent detail.
   by space headings. Check a 160 px sidebar with both badges, the folded
   count, an attention dot and a blocked marker. The name retains room and
   the full badge text is available on hover.
+- Each Grouped by space frame contains one title and its visible rows. A
+  folded frame contains just its title. The neutral frame stays visible in
+  light and dark themes, and selection and hover fills start at the row indent.
 - Reordering a grouped Agents heading updates Spaces in the same order.
   The move includes spaces without agents and keeps all space names.
 - Selecting a space below the viewport reveals the right row or folded
