@@ -162,7 +162,20 @@ For keyboard access, add `"cmd-shift-s": "layout.toggle:spaces"` on macOS
 or `"ctrl-shift-s": "layout.toggle:spaces"` on Windows to the `global`
 section of `keys.json`.
 
-Fold a group to keep its status summary visible. A separate accent dot
+In **Grouped by space**, each unpinned group heading shows a blue **工作中**
+(working) badge and a green **完成** (unread completion) badge for nonzero
+counts, both open and folded. The heading name, background tint and left
+stripe use the same status color, with working taking precedence. The name
+and indicators are vertically centered in the tint, with an even gap above
+and below inside the heading's 30 px row. Individual agent and sub-agent
+spinners use the working badge's blue, including in Priority and the compact
+rail. The counts include each live
+descendant once per group by address. Sub-agent completion belongs to its
+parent. When space is tight from 160 px up, the badges retain their icons and
+counts and show the full text in tooltips.
+
+Fold a group to see its top-level member count and any existing blocked
+marker. A separate accent dot
 appears if an agent or a visible member's known descendant becomes
 **Done** or **Blocked** after the fold and still has that status.
 Opening the group clears the dot. The current client stores the folds and
@@ -209,7 +222,13 @@ Windows 的 Herdr 主目录默认为 `%USERPROFILE%\.config\herdr-app`。如果�
 布局有 `spaces` 块时，宽栏 Agents 标题旁的按钮可以显示或隐藏 Spaces，Herdr 会记住
 显示状态。也可以在 `keys.json` 的 `global` 中绑定 `layout.toggle:spaces`，
 推荐 macOS 用 `Cmd+Shift+S`，Windows 用 `Ctrl+Shift+S`。
-折叠后若有 Agent 或已知子 Agent 新进入 Done 或 Blocked，标题会多一个小点，展开后清除。
+**Grouped by space** 的普通组在展开和折叠时都显示蓝色「工作中」和绿色「完成」徽章。
+组名、标题底色和左竖条优先显示蓝色。组名和状态指标在色条内垂直居中，色条上下等距，
+标题行高度不变。单个 Agent 和子 Agent 的工作中转圈也使用同样的蓝色，涵盖 Priority
+和窄轨道。计数包含顶层及存活子 Agent，同一组内按地址去重，
+子 Agent 的 Done 归父 Agent。空间不够时徽章显示图标和数字，悬停显示完整文字。
+折叠时保留成员数和 Blocked 的「!」。若有 Agent 或已知子 Agent 新进入 Done 或
+Blocked，标题会多一个小点，展开后清除。
 折叠和状态记录仅保存在当前客户端。安装时复制 `mods/agent-groups`，在克隆布局里把
 `"mod": "agents"` 改为 `"mod": "agent-groups"`。卸载时恢复原引用或切回 `main`，
 再移除该 mod 文件夹。此 mod 改写自 Herdr 自带 Agents，上游修复需手动合入。

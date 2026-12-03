@@ -67,6 +67,82 @@ export function groupAgents(agents, spaceById) {
   return [...groups.values()];
 }
 
+// A sub-agent without a pane uses its raw status. Completion belongs to its parent.
+export function kidStatus(k, listed) {
+  const status = listed.get(k.address) ?? k.status;
+  return status === "error" ? "blocked" : status === "done" ? "idle" : status;
+}
+
+export function countGroupStatuses(members, kids, listed) {
+  const counts = { working: 0, done: 0 };
+  const seen = new Set();
+  const count = (address, status) => {
+    if (seen.has(address)) return;
+    seen.add(address);
+    if (status === "working" || status === "done") counts[status]++;
+  };
+  // Give top-level membership precedence when an address appears in both inputs.
+  for (const agent of members) count(agent.address, agent.status);
+  for (const agent of members) {
+    for (const { t: kid } of kids.get(agent.address) ?? []) {
+      if (kid.state === "live") count(kid.address, kidStatus(kid, listed));
+    }
+  }
+  return counts;
+}
+
+function rgb(hex) {
+  if (typeof hex !== "string" || !/^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(hex)) return null;
+  return hex.slice(1, 7).match(/../g).map((part) => parseInt(part, 16));
+}
+
+const luminance = (channels) => channels.reduce((sum, channel, i) => {
+  const c = channel / 255;
+  return sum + [0.2126, 0.7152, 0.0722][i] * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+}, 0);
+
+export function groupBadgeColor(t, status, rowColor) {
+  const working = status === "working";
+  const chrome = rgb(t.chrome);
+  const dark = !chrome || luminance(chrome) < 0.19;
+  const fallback = working ? (dark ? "#8cbcff" : "#174b95") : (dark ? "#79dfa1" : "#176038");
+  if (!chrome) return fallback;
+
+  for (const token of working ? [t.working, t.accent] : [t.done]) {
+    const color = rgb(token);
+    if (!color || token.length !== 7) continue;
+    const [r, g, b] = color;
+    const rightHue = working ? b > g + 16 && g >= r : g > Math.max(r, b) + 16;
+    if (!rightHue) continue;
+    const row = rgb(rowColor) ?? color;
+    // Contrast against the two tints composited on the sidebar.
+    const ink = luminance(color) + 0.05;
+    const fill = luminance(chrome.map((c, i) => (c * 0.90 + row[i] * 0.10) * 0.86 + color[i] * 0.14)) + 0.05;
+    if (Math.max(ink, fill) / Math.min(ink, fill) >= 4.5) return token;
+  }
+  return fallback;
+}
+
+export function groupHeadingLayout({ width, framed, foldedCount, hasNews, blocked, badges }) {
+  const height = 30;
+  const inset = badges.length ? 2 : 0;
+  const paddingX = badges.length ? 10 : 8;
+  // Reserve space for the name and folded indicators before giving badges text.
+  const listInsets = 16 + 8 + (framed ? 10 : 0);
+  const headingWidth = 2 * paddingX + 11 + 36 + 8;
+  const foldedWidth = (foldedCount === null ? 0 : 4 + String(foldedCount).length * 8)
+    + (hasNews ? 4 + 6 : 0) + (blocked ? 4 + 14 : 0);
+  const badgeRoom = width - listInsets - headingWidth - foldedWidth;
+  const double = badges.length === 2;
+  const compactWidth = badges.reduce((sum, badge) => sum + badge.width, 0) + (double ? 3 : 0);
+  const fullWidth = badges.reduce((sum, badge) => sum + badge.labelWidth, compactWidth);
+  return {
+    height, inset, paddingX,
+    showLabel: fullWidth <= badgeRoom,
+    stacked: double && compactWidth > badgeRoom,
+  };
+}
+
 export function spacesWithMultipleAgents(agents) {
   const seen = new Set();
   const repeated = new Set();

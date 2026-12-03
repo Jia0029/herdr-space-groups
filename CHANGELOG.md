@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.1
+
+- Center the name, chevron and status indicators vertically in highlighted
+  Agents headings. Match the name to the badge color and keep the 30 px drag
+  and click area.
+- Use the working badge's blue for individual agent and sub-agent spinners
+  in the sidebar, including Priority and the compact rail.
+
+## 0.6.0
+
+- Show blue working and green unread completion badges on open and folded
+  Grouped by space headings. Count live descendants by address and retain the
+  folded count, attention dot and blocked marker.
+- Keep room for the group name at narrow widths by shortening the badges to
+  icons and counts with tooltips.
+
 ## 0.5.3
 
 - Use short space names in Grouped prefix rows, with details when a space

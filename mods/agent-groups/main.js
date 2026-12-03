@@ -8,7 +8,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, notify } from "herdr";
-import { exceedsDragThreshold, groupAgents, groupMoveApplied, hasNewAttention, machineSections, MACHINE_ORDER_KEY, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, trackAgentState } from "./agentgroups.js";
+import { countGroupStatuses, exceedsDragThreshold, groupAgents, groupBadgeColor, groupHeadingLayout, groupMoveApplied, hasNewAttention, kidStatus, machineSections, MACHINE_ORDER_KEY, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, trackAgentState } from "./agentgroups.js";
 
 const SORT_KEY = "agent-groups.sort";
 const FOLDED_KEY = "agent-groups.folded";
@@ -23,7 +23,8 @@ function find(node, id) {
 }
 
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
-const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+const sidebarWidth = () => find(layout(), "sidebar")?.size?.px ?? Infinity;
+const narrow = () => sidebarWidth() < 160;
 
 // To the rail (on macOS wide enough for the traffic lights), or back to the width it had.
 function toggleSidebar() {
@@ -59,12 +60,6 @@ function title(tab, l) {
   return (tab.name === prog || !tab.named) && telling ? live : tab.name;
 }
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
-// A sub-agent without a pane isn't in agents(): its raw word, error counting as
-// blocked. It's never done: it reports to its parent, and the parent's done is the news.
-const kidStatus = (k, listed) => {
-  const s = listed.get(k.address) ?? k.status;
-  return s === "error" ? "blocked" : s === "done" ? "idle" : s;
-};
 const SORTS = [
   { id: "priority", label: "Priority", icon: "clock" },
   { id: "grouped", label: "Grouped by space", icon: "layers" },
@@ -72,6 +67,23 @@ const SORTS = [
 const sortOf = () => SORTS.find((s) => s.id === shared(SORT_KEY)) ?? SORTS[0];
 const SECTION = { 4: "Needs you", 3: "Done", 2: "Working", 1: "Idle" };
 const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working" };
+
+const GROUP_BADGES = [
+  { status: "working", label: "工作中", icon: "spinner" },
+  { status: "done", label: "完成", icon: "check" },
+];
+
+function groupBadge(id, badge, showLabel, stacked) {
+  const label = `${badge.count} ${badge.label}`;
+  return h_flex().id(`${id}-badge-${badge.status}`).tooltip(label)
+    .flex_none().w(badge.width + (showLabel ? badge.labelWidth : 0)).h(stacked ? 12 : 17)
+    .when(stacked, (el) => el.line_height("12px"))
+    .gap(2).items_center().justify_center().rounded(5)
+    .bg(badge.color + "24").text_color(badge.color).text_size(10.5)
+    .child(svg(`mods/workspace-chrome/${badge.icon}.svg`).size(10).flex_none()
+      .text_color(badge.color).when(badge.status === "working", (el) => el.spin(900)))
+    .child(showLabel ? label : String(badge.count));
+}
 
 function duration(ms) {
   const m = Math.floor(ms / 60000);
@@ -281,9 +293,9 @@ export default class Agents extends View {
   }
 
   // compact: a ! for blocked where a header already says "Needs you".
-  status(t, a, compact = false) {
+  status(t, a, compact = false, workingColor = null) {
     const color = t[a.status] ?? t.dim;
-    if (a.status === "working") return svg("mods/workspace-chrome/spinner.svg").size(12).mx(1).flex_none().text_color(t.working).spin(900);
+    if (a.status === "working") return svg("mods/workspace-chrome/spinner.svg").size(12).mx(1).flex_none().text_color(workingColor ?? groupBadgeColor(t, "working")).spin(900);
     if (a.status === "blocked" && compact) return div().size(14).flex_none().rounded(4).bg(t.blocked + "26").text_size(10.5).font_bold().text_color(t.blocked).flex().items_center().justify_center().child("!");
     if (a.status === "blocked") return div().flex_none().px(6).h(18).rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).flex().items_center().child("Needs you");
     // Idle: a ring; done: a dot.
@@ -294,7 +306,8 @@ export default class Agents extends View {
   render(cx) {
     const t = theme();
     if (props()?.sortMenu) return this.sortMenu(t);
-    const collapsed = narrow();
+    const width = sidebarWidth();
+    const collapsed = width < 160;
     const spacesBlock = collapsed ? null : find(layout(), "spaces");
     const spacesHidden = spacesBlock?.hidden;
     const sort = sortOf();
@@ -478,7 +491,7 @@ export default class Agents extends View {
     }
     setAgentOrder((collapsed ? list : groups.flatMap((g) => g.members)).map((a) => a.address));
 
-    // A group's header; it folds the group. Folded, it says how many and the most urgent state.
+    // Heading badges summarize the whole group, even when its rows are folded.
     const header = (g) => {
       const foldedAt = this.foldedAt.get(g.id);
       const open = foldedAt === undefined;
@@ -489,15 +502,41 @@ export default class Agents extends View {
         this.changed, foldedAt,
       );
       const top = g.members.reduce((m, a) => ((RANK[a.status] ?? 0) > (RANK[m] ?? 0) ? a.status : m), null);
-      return h_flex()
+      const foldedStatus = !open && !byPriority && (draggable ? top === "blocked" : top !== "idle") ? top : null;
+      const counts = draggable ? countGroupStatuses(g.members, kids, this.listed) : null;
+      const activeBadges = GROUP_BADGES.filter(({ status }) => counts?.[status]);
+      const rowColor = activeBadges.length ? groupBadgeColor(t, activeBadges[0].status) : null;
+      const badges = activeBadges.map((badge, i) => ({
+        ...badge,
+        count: counts[badge.status],
+        color: i === 0 ? rowColor : groupBadgeColor(t, badge.status, rowColor),
+        width: 16 + String(counts[badge.status]).length * 8,
+        labelWidth: 4 + badge.label.length * 12,
+      }));
+      const { height, inset, paddingX, showLabel, stacked } = groupHeadingLayout({
+        width, framed: sections.length > 1, foldedCount: open ? null : g.members.length,
+        hasNews, blocked: foldedStatus === "blocked", badges,
+      });
+      // The outer row owns the drag bounds and insertion line. Inset the tinted content evenly.
+      const content = h_flex().relative().w_full().h(height - 2 * inset).flex_none()
+        .px(paddingX).gap(rowColor ? 4 : 6).items_center()
+        .when(!rowColor, (el) => el.pt(8))
+        .when(Boolean(rowColor), (el) => el.bg(rowColor + "1a").rounded(5)
+          .child(div().absolute().left(0).top(0).bottom(0).w(3).rounded(2).bg(rowColor)))
+        .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none().text_color(t.dim))
+        .child(div().flex_1().min_w(0).truncate().text_color(rowColor ?? t[g.status] ?? t.dim).child(g.label))
+        .when(badges.length > 0, (el) => el.child((stacked ? v_flex() : h_flex())
+          .flex_none().items_end().gap(stacked ? 1 : 3)
+          .children(badges.map((badge) => groupBadge(g.id, badge, showLabel, stacked)))))
+        .when(byPriority || !open, (el) => el.child(div().flex_none().text_color(t.dim).child(String(g.members.length))))
+        .when(hasNews, (el) => el.child(div().size(6).flex_none().rounded(3).bg(t.accent)))
+        .when(Boolean(foldedStatus), (el) => el.child(this.status(t, { status: foldedStatus }, true, t.working)));
+      return v_flex()
         .id(g.id)
         .relative()
-        .px(8)
-        .pt(8)
-        .h(30)
+        .h(height)
         .flex_none()
-        .gap(6)
-        .items_center()
+        .justify_center()
         .text_size(11)
         .font_semibold()
         .cursor_pointer()
@@ -508,15 +547,10 @@ export default class Agents extends View {
         }))
         .when(draggable, (el) => this.trackGroupDrag(el, g.id))
         .when(draggable && this.drag?.moved && this.drag.id === g.id, (el) => el.opacity(0.5))
+        .child(content)
         .when(Boolean(placement), (el) => el.child(div().absolute().left(0).right(0).h(2).bg(t.accent)
           .when(placement === "before", (line) => line.top(0))
-          .when(placement === "after", (line) => line.bottom(0))))
-        .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none().text_color(t.dim))
-        .child(div().flex_1().min_w(0).truncate().text_color(t[g.status] ?? t.dim).child(g.label))
-        .when(byPriority || !open, (el) => el.child(div().flex_none().text_color(t.dim).child(String(g.members.length))))
-        .when(!open, (el) => el
-          .when(hasNews, (el) => el.child(div().size(6).flex_none().rounded(3).bg(t.accent)))
-          .when(!byPriority && top && top !== "idle", (el) => el.child(this.status(t, { status: top }, true))));
+          .when(placement === "after", (line) => line.bottom(0))));
     };
     const groupRows = (g, i) => {
       const items = [];

@@ -31,8 +31,15 @@ prefix on a machine. Its rows show the short space name and agent detail.
 - Below 160 logical px, the sidebar shows the built-in 32 px wide numbered
   rail cells with machine icons and per-space status glyphs.
 - The optional Agents panel keeps the shipped 41 px toolbar and 30 px agent
-  rows. A folded Agents header can show a separate 6 px accent dot next
-  to its status summary. Muted 22 px machine headings separate Grouped
+  rows. Grouped by space headings show rounded blue **工作中** and green
+  **完成** badges for nonzero counts, with a rotating spinner or check mark.
+  The heading name, tint and 3 px stripe follow the working badge when
+  both badges appear. The 30 px heading has a 26 px tinted band with 2 px
+  clear above and below. Center the left-aligned name, chevron, badges and
+  folded indicators vertically in that band. Individual working spinners
+  share the working badge color, including in Priority and the compact rail.
+  A folded Agents header can show a
+  separate 6 px accent dot. Muted 22 px machine headings separate Grouped
   sections when agents in that list span multiple machines.
 
 ## How it behaves
@@ -165,6 +172,12 @@ prefix on a machine. Its rows show the short space name and agent detail.
   recent observed transition. A transition while the panel is away is
   visible only if the panel next observes a different status. Sorting
   and folds belong to this mod's client.
+- Count top-level agents and live descendants in Grouped by space headings
+  once per address, applying the sub-agent row's status mapping. At 160 px
+  and up, omit badge text when space is tight and show it on hover. At the
+  narrowest widths, stack the compact badges if both need to share the
+  heading with folded indicators. Keep the folded member count and existing
+  blocked marker visible.
 
 ## Done when
 
@@ -186,6 +199,10 @@ prefix on a machine. Its rows show the short space name and agent detail.
   short labels, and a same-prefix space on another machine stays separate.
   A folded Agents group shows a dot for a new Done or Blocked state, clears
   on open, and keeps its fold when the client is reopened.
+- Working and unread completion badges remain visible when folding Grouped
+  by space headings. Check a 160 px sidebar with both badges, the folded
+  count, an attention dot and a blocked marker. The name retains room and
+  the full badge text is available on hover.
 - Reordering a grouped Agents heading updates Spaces in the same order.
   The move includes spaces without agents and keeps all space names.
 - Selecting a space below the viewport reveals the right row or folded

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { exceedsDragThreshold, groupAgents, groupMoveApplied, hasNewAttention, machineSections, orderMachines, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, trackAgentState } from "../mods/agent-groups/agentgroups.js";
+import { countGroupStatuses, exceedsDragThreshold, groupAgents, groupBadgeColor, groupHeadingLayout, groupMoveApplied, hasNewAttention, machineSections, orderMachines, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, trackAgentState } from "../mods/agent-groups/agentgroups.js";
 import { orderMachines as orderSpaceMachines } from "../mods/space-groups/groups.js";
 
 const space = (id, name, { machine = null, named = true } = {}) => ({ id, name, machine, named });
@@ -65,6 +65,77 @@ test("Agents 只为有多条顶层行的同一空间保留副标题", () => {
   const rows = [agent("a", first), agent("b", sameName), agent("remote/c", remote)];
   assert.deepEqual(spacesWithMultipleAgents(rows), new Set());
   assert.deepEqual(spacesWithMultipleAgents([...rows, agent("d", first), agent("e", first)]), new Set(["s1"]));
+});
+
+const member = (address, status) => ({ address, status });
+const kid = (address, status, state = "live") => ({ t: { address, status, state } });
+
+test("Agents 标题统计顶层的工作中和未查看完成，忽略其他状态", () => {
+  const members = [
+    member("working", "working"), member("done", "done"), member("idle", "idle"),
+    member("blocked", "blocked"), member("unknown", undefined), member("working", "working"),
+  ];
+  assert.deepEqual(countGroupStatuses(members, new Map(), new Map()), { working: 1, done: 1 });
+  assert.deepEqual(countGroupStatuses(members.slice(2, 5), new Map(), new Map()), { working: 0, done: 0 });
+  assert.deepEqual(countGroupStatuses([], new Map(), new Map()), { working: 0, done: 0 });
+});
+
+test("Agents 标题按地址去重，沿用存活子树的 kidStatus", () => {
+  const members = [member("parent", "idle"), member("other", "done")];
+  const kids = new Map([
+    ["parent", [
+      kid("child", "working"), kid("grandchild", "working"), kid("remote/child", "working"),
+      kid("listed-working", "idle"), kid("listed-done", "working"), kid("raw-done", "done"),
+      kid("exited", "working", "exited"), kid("error", "error"), kid("other", "working"),
+    ]],
+    ["other", [kid("child", "working")]],
+    ["outside", [kid("outside-child", "working")]],
+  ]);
+  const listed = new Map([["listed-working", "working"], ["listed-done", "done"]]);
+  assert.deepEqual(countGroupStatuses(members, kids, listed), { working: 4, done: 1 });
+});
+
+test("Agents 徽章在正常深色、浅色主题中优先复用清晰的主题色", () => {
+  const dark = { chrome: "#101114", working: "#e5c07b", accent: "#96b2d7", done: "#79dfa1" };
+  assert.equal(groupBadgeColor(dark, "working"), dark.accent);
+  assert.equal(groupBadgeColor(dark, "done", dark.accent), dark.done);
+  const light = { chrome: "#ffffffFF", working: "#174b95", done: "#176038" };
+  assert.equal(groupBadgeColor(light, "working"), light.working);
+  assert.equal(groupBadgeColor(light, "done", light.working), light.done);
+});
+
+test("Agents 徽章在 chrome 缺失或格式无效时使用深色主题的备选色", () => {
+  for (const chrome of [undefined, null, "", "transparent", "#abcd", "#xyz123", 123]) {
+    const theme = { chrome, accent: "#96b2d7", done: "#79dfa1" };
+    assert.equal(groupBadgeColor(theme, "working"), "#8cbcff");
+    assert.equal(groupBadgeColor(theme, "done"), "#79dfa1");
+  }
+});
+
+test("Agents 完成徽章在 Win98 等主题的 done 为蓝色时回退为绿色", () => {
+  const win98 = { chrome: "#c0c0c0", accent: "#000080", done: "#0000ff" };
+  assert.equal(groupBadgeColor(win98, "done"), "#176038");
+  assert.equal(groupBadgeColor({ ...win98, chrome: "#101114" }, "done"), "#79dfa1");
+});
+
+test("Agents 色条上下留出同样间距，普通和高亮标题均保留 30 px 命中区域", () => {
+  const options = { width: 260, framed: false, foldedCount: null, hasNews: false, blocked: false };
+  const neutral = groupHeadingLayout({ ...options, badges: [] });
+  const active = groupHeadingLayout({ ...options, badges: [{ width: 24, labelWidth: 40 }] });
+  assert.deepEqual(neutral, { height: 30, inset: 0, paddingX: 8, showLabel: true, stacked: false });
+  assert.deepEqual(active, { height: 30, inset: 2, paddingX: 10, showLabel: true, stacked: false });
+  assert.equal(rowPlacement({ local_position: { y: 15 }, bounds: { height: active.height } }), "after");
+});
+
+test("Agents 折叠指标占用空间时堆叠窄栏徽章，保持色条的对称间距", () => {
+  const badges = [{ width: 24, labelWidth: 40 }, { width: 24, labelWidth: 28 }];
+  const folded = { framed: true, foldedCount: 3, hasNews: true, blocked: true, badges };
+  assert.deepEqual(groupHeadingLayout({ ...folded, width: 160 }),
+    { height: 30, inset: 2, paddingX: 10, showLabel: false, stacked: true });
+  assert.deepEqual(groupHeadingLayout({ ...folded, width: 210 }),
+    { height: 30, inset: 2, paddingX: 10, showLabel: false, stacked: false });
+  assert.deepEqual(groupHeadingLayout({ ...folded, width: 260, foldedCount: null, hasNews: false, blocked: false }),
+    { height: 30, inset: 2, paddingX: 10, showLabel: true, stacked: false });
 });
 
 test("折叠后变 done 或 blocked 时显示小点，子 Agent 也纳入判断", () => {
