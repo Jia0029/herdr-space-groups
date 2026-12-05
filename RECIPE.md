@@ -176,8 +176,10 @@ prefix on a machine. Its rows show the short space name and agent detail.
   recent observed transition. A transition while the panel is away is
   visible only if the panel next observes a different status. Sorting
   and folds belong to this mod's client.
-- Count top-level agents and live descendants in Grouped by space headings
-  once per address, applying the sub-agent row's status mapping. At 160 px
+- Count top-level conversations in Grouped by space headings once per
+  address. A working top-level agent or any working live descendant counts
+  as one working conversation, using the sub-agent row's status mapping.
+  Otherwise only a top-level Done counts as complete. At 160 px
   and up, omit badge text when space is tight and show it on hover. At the
   narrowest widths, stack the compact badges if both need to share the
   heading with folded indicators. Keep the folded member count and existing

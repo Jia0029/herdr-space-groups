@@ -174,9 +174,10 @@ and indicators are vertically centered in the 30 px title bar. The bar has
 a neutral background when idle, and hovering deepens the header background.
 Individual agent and sub-agent
 spinners use the working badge's blue, including in Priority and the compact
-rail. The counts include each live
-descendant once per group by address. Sub-agent completion belongs to its
-parent. When space is tight from 160 px up, the badges retain their icons and
+rail. Each top-level conversation counts once by address. It counts as
+working if it or any live descendant is working. Otherwise, it counts as
+complete only if the top-level agent itself is Done. When space is tight
+from 160 px up, the badges retain their icons and
 counts and show the full text in tooltips.
 
 Fold a group to see its top-level member count and any existing blocked
@@ -232,8 +233,9 @@ Windows 的 Herdr 主目录默认为 `%USERPROFILE%\.config\herdr-app`。如果�
 组名、标题底色和左竖条优先显示蓝色。粗体组名和状态指标在标题栏内垂直居中。
 无活动徽章时标题栏用中性底色，悬停略加深并提示点击展开或收起。标题行高度不变。
 单个 Agent 和子 Agent 的工作中转圈也使用同样的蓝色，涵盖 Priority
-和窄轨道。计数包含顶层及存活子 Agent，同一组内按地址去重，
-子 Agent 的 Done 归父 Agent。空间不够时徽章显示图标和数字，悬停显示完整文字。
+和窄轨道。徽章按顶层对话计数，同一组内按地址去重。顶层或任一存活后代在工作时，
+该对话计一次「工作中」。否则仅顶层自身为 Done 时计一次「完成」。
+空间不够时徽章显示图标和数字，悬停显示完整文字。
 折叠时保留成员数和 Blocked 的「!」。若有 Agent 或已知子 Agent 新进入 Done 或
 Blocked，标题会多一个小点，展开后清除。
 折叠和状态记录仅保存在当前客户端。安装时复制 `mods/agent-groups`，在克隆布局里把

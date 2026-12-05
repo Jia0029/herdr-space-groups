@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1
+
+- Count each top-level conversation once in group badges. Working descendants
+  make their parent conversation count as working, even when the parent is Done.
+
 ## 0.7.0
 
 - Frame each Grouped by space group, including Pinned, with a rounded border

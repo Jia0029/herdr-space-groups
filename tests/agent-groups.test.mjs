@@ -80,19 +80,42 @@ test("Agents 标题统计顶层的工作中和未查看完成，忽略其他状�
   assert.deepEqual(countGroupStatuses([], new Map(), new Map()), { working: 0, done: 0 });
 });
 
-test("Agents 标题按地址去重，沿用存活子树的 kidStatus", () => {
-  const members = [member("parent", "idle"), member("other", "done")];
+test("Agents 标题将工作中的父会话和三个工作中的后代只计一次", () => {
+  const kids = new Map([["parent", [
+    kid("child-a", "working"), kid("child-b", "working"), kid("grandchild", "working"),
+  ]]]);
+  assert.deepEqual(countGroupStatuses([member("parent", "working")], kids, new Map()), { working: 1, done: 0 });
+});
+
+test("Agents 存活后代工作时，顶层会话计入工作中并优先于父会话 Done", () => {
+  const kids = new Map([["parent", [kid("child", "idle")]]]);
+  const listed = new Map([["child", "working"]]);
+  for (const status of ["idle", "done", "blocked"]) {
+    assert.deepEqual(countGroupStatuses([member("parent", status)], kids, listed), { working: 1, done: 0 });
+  }
+});
+
+test("Agents 只计顶层 Done，忽略已完成或退出的后代", () => {
+  const kids = new Map([["parent", [
+    kid("raw-done", "done"), kid("listed-done", "working"), kid("exited", "working", "exited"),
+  ]]]);
+  const listed = new Map([["listed-done", "done"], ["exited", "working"]]);
+  assert.deepEqual(countGroupStatuses([member("parent", "done")], kids, listed), { working: 0, done: 1 });
+  assert.deepEqual(countGroupStatuses([member("parent", "idle")], kids, listed), { working: 0, done: 0 });
+});
+
+test("Agents 两条顶层会话各计一次，忽略重复成员和重复出现的后代", () => {
+  const parent = member("parent", "idle");
+  const other = member("remote/parent", "idle");
+  const child = member("child", "working");
+  const grandchild = member("grandchild", "done");
   const kids = new Map([
-    ["parent", [
-      kid("child", "working"), kid("grandchild", "working"), kid("remote/child", "working"),
-      kid("listed-working", "idle"), kid("listed-done", "working"), kid("raw-done", "done"),
-      kid("exited", "working", "exited"), kid("error", "error"), kid("other", "working"),
-    ]],
-    ["other", [kid("child", "working")]],
-    ["outside", [kid("outside-child", "working")]],
+    ["parent", [kid("child", "working"), kid("grandchild", "done"), kid("child", "working")]],
+    ["child", [kid("grandchild", "done")]],
+    ["remote/parent", [kid("remote/child", "working")]],
   ]);
-  const listed = new Map([["listed-working", "working"], ["listed-done", "done"]]);
-  assert.deepEqual(countGroupStatuses(members, kids, listed), { working: 4, done: 1 });
+  assert.deepEqual(countGroupStatuses([grandchild, child, parent, other, parent], kids, new Map()),
+    { working: 2, done: 0 });
 });
 
 test("Agents 徽章在正常深色、浅色主题中优先复用清晰的主题色", () => {

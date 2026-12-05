@@ -67,26 +67,31 @@ export function groupAgents(agents, spaceById) {
   return [...groups.values()];
 }
 
-// A sub-agent without a pane uses its raw status. Completion belongs to its parent.
+// A sub-agent without a pane uses its raw status. Sub-agents never report a separate Done.
 export function kidStatus(k, listed) {
   const status = listed.get(k.address) ?? k.status;
   return status === "error" ? "blocked" : status === "done" ? "idle" : status;
 }
 
 export function countGroupStatuses(members, kids, listed) {
-  const counts = { working: 0, done: 0 };
-  const seen = new Set();
-  const count = (address, status) => {
-    if (seen.has(address)) return;
-    seen.add(address);
-    if (status === "working" || status === "done") counts[status]++;
-  };
-  // Give top-level membership precedence when an address appears in both inputs.
-  for (const agent of members) count(agent.address, agent.status);
-  for (const agent of members) {
-    for (const { t: kid } of kids.get(agent.address) ?? []) {
-      if (kid.state === "live") count(kid.address, kidStatus(kid, listed));
+  const memberStatus = new Map();
+  // Each tree list already includes live descendants at every depth.
+  const descendants = new Set();
+  const workingParents = new Set();
+  for (const { address, status } of members) {
+    if (memberStatus.has(address)) continue;
+    memberStatus.set(address, status);
+    for (const { t: kid } of kids.get(address) ?? []) {
+      if (kid.state !== "live" || kid.address === address) continue;
+      descendants.add(kid.address);
+      if (kidStatus(kid, listed) === "working") workingParents.add(address);
     }
+  }
+  const counts = { working: 0, done: 0 };
+  for (const [address, status] of memberStatus) {
+    if (descendants.has(address)) continue;
+    if (status === "working" || workingParents.has(address)) counts.working++;
+    else if (status === "done") counts.done++;
   }
   return counts;
 }
