@@ -8,11 +8,24 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, notify } from "herdr";
-import { countGroupStatuses, effectiveHiddenMachines, exceedsDragThreshold, filterMachineAgents, groupAgents, groupBadgeColor, groupFrameColor, groupHeadingBackground, groupHeadingLayout, groupMoveApplied, hasNewAttention, kidStatus, machineChips, machineSections, MACHINE_ORDER_KEY, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, toggleHiddenMachine, trackAgentState } from "./agentgroups.js";
+import { countGroupStatuses, effectiveHiddenMachines, exceedsDragThreshold, filterMachineAgents, groupAgents, groupBadgeColor, groupFrameColor, groupHeadingBackground, groupHeadingLayout, groupMoveApplied, hasNewAttention, kidStatus, machineChips, machineFilterSummary, machineSections, MACHINE_ORDER_KEY, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, toggleHiddenMachine, trackAgentState } from "./agentgroups.js";
 
 const SORT_KEY = "agent-groups.sort";
 const FOLDED_KEY = "agent-groups.folded";
 const HIDDEN_MACHINES_KEY = "agent-groups.hidden-machines";
+const MACHINE_MENU_UPDATE_KEY = "agent-groups.machine-menu-update";
+
+function hiddenMachineSet(value) {
+  return new Set(Array.isArray(value) ? value.filter(machine => machine === null ||
+    (typeof machine === "string" && machine.length)) : []);
+}
+
+function machineSignals(el, t, { working, blocked }) {
+  return el
+    .when(working, (item) => item.child(svg("mods/workspace-chrome/spinner.svg")
+      .size(10).flex_none().text_color(groupBadgeColor(t, "working")).spin(900)))
+    .when(blocked, (item) => item.child(div().flex_none().font_bold().text_color(t.blocked).child("!")));
+}
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -104,14 +117,17 @@ function icon(p, size, color) {
 
 export default class Agents extends View {
   init(_props, cx) {
-    if (props()?.sortMenu) return;
+    const options = props();
+    if (options?.sortMenu) return;
+    if (options?.machineMenu) {
+      this.hiddenMachines = hiddenMachineSet(options.hiddenMachines);
+      return;
+    }
     this.folded = new Set();
+    this.machineMenuOwner = `${Date.now()}-${Math.random()}`;
     this.hiddenMachines = new Set();
     try {
-      const saved = JSON.parse(localStorage.getItem(HIDDEN_MACHINES_KEY) ?? "[]");
-      if (Array.isArray(saved)) {
-        this.hiddenMachines = new Set(saved.filter(machine => machine === null || (typeof machine === "string" && machine.length)));
-      }
+      this.hiddenMachines = hiddenMachineSet(JSON.parse(localStorage.getItem(HIDDEN_MACHINES_KEY) ?? "[]"));
     } catch { /* Keep the default when local storage is unavailable or invalid. */ }
     try { this.foldedAt = new Map(JSON.parse(localStorage.getItem(FOLDED_KEY) ?? "[]")); } catch { this.foldedAt = new Map(); }
     this.drag = null;
@@ -264,37 +280,50 @@ export default class Agents extends View {
     run("terminal.peek", { terminal: addr });
   }
 
-  machinePicker(t, chips, machines, hidden, width) {
+  machineFilterButton(t, chips, hidden) {
+    const summary = machineFilterSummary(chips, hidden);
+    const activity = [summary.working ? "Hidden machine working" : "", summary.blocked ? "Hidden machine needs you" : ""].filter(Boolean);
+    const button = h_flex().id("ag-machine-filter").h(20).min_w(0).max_w(126)
+      .px(5).gap(3).items_center().rounded(5).bg(t.raised).text_color(t.foreground)
+      .text_size(10.5).cursor_pointer().hover((s) => s.bg(t.hover))
+      .tooltip([`Filter machines · ${summary.label}`, ...activity].join(" · "))
+      .on_click(() => openOverlay({
+        mod: "agent-groups", kind: "popup", width: 240, height: Math.min(290, 34 + chips.length * 30),
+        props: { machineMenu: true, owner: this.machineMenuOwner, hiddenMachines: [...this.hiddenMachines] },
+      }))
+      .child(div().min_w(0).truncate().child(summary.label));
+    return machineSignals(button, t, summary)
+      .child(svg("mods/workspace-chrome/chevron-down.svg").size(9).flex_none().text_color(t.muted));
+  }
+
+  machineMenu(t, chips, machines, hidden) {
     const visibleCount = machines.filter(machine => !hidden.has(machine)).length;
-    const workingColor = groupBadgeColor(t, "working");
-    const border = groupFrameColor(t);
-    return h_flex().id("ag-machine-picker").w_full().min_w(0).h(32).flex_none()
-      .px(8).pb(4).gap(4).items_center().overflow_x_scrollbar()
+    return v_flex().id("ag-machine-menu").size_full().p(5).bg(t.popover).text_size(12.8)
+      .child(div().px(8).pt(4).pb(6).text_size(11).text_color(t.muted).child("Filter machines"))
+      .child(v_flex().id("ag-machine-menu-rows").flex_1().min_h(0).overflow_y_scrollbar()
       .children(chips.map(({ machine, count, working, blocked }) => {
         const label = machine ?? "This computer";
         const shown = !hidden.has(machine);
         const locked = shown && visibleCount === 1;
         const action = locked ? "At least one machine must remain visible" : shown ? "Click to hide" : "Click to show";
         const signals = !shown ? [working ? "Working" : "", blocked ? "Needs you" : ""].filter(Boolean) : [];
-        return h_flex().id(`ag-machine-chip-${JSON.stringify(machine)}`)
-          .h(22).max_w(Math.max(100, Math.min(180, width - 18))).flex_none().px(5).gap(4).items_center().rounded(6).border(1)
-          .border_color(shown ? t.accent : border).bg(shown ? t.accent : t.chrome)
-          .text_color(shown ? t.accent_foreground : t.muted).text_size(10.5)
+        const row = h_flex().id(`ag-machine-option-${JSON.stringify(machine)}`)
+          .h(30).flex_none().px(8).gap(7).items_center().rounded(6)
+          .text_color(locked ? t.dim : shown ? t.foreground : t.muted)
           .tooltip([`${label} · ${count}`, ...signals, action].join(" · "))
-          .when(!locked, (el) => el.cursor_pointer().on_click((_e, cx) => {
+          .when(!locked, (el) => el.cursor_pointer().hover(s => s.bg(t.hover)).on_click((_e, cx) => {
             const next = toggleHiddenMachine(machines, this.hiddenMachines, machine);
             if (!next) return;
             this.hiddenMachines = next;
-            try { localStorage.setItem(HIDDEN_MACHINES_KEY, JSON.stringify([...next])); }
-            catch { /* Keep the selection for this view even if saving fails. */ }
+            setShared(MACHINE_MENU_UPDATE_KEY, { owner: props().owner, hidden: [...next] });
             cx.notify();
           }))
-          .child(div().min_w(0).truncate().child(label))
-          .child(div().flex_none().font_semibold().child(String(count)))
-          .when(!shown && working, (el) => el.child(svg("mods/workspace-chrome/spinner.svg")
-            .size(10).flex_none().text_color(workingColor).spin(900)))
-          .when(!shown && blocked, (el) => el.child(div().flex_none().font_bold().text_color(t.blocked).child("!")));
-      }));
+          .child(div().size(14).flex_none().when(shown, (el) => el.child(
+            svg("mods/workspace-chrome/check.svg").size(14).text_color(locked ? t.dim : t.accent))))
+          .child(div().flex_1().min_w(0).truncate().child(label))
+          .child(div().flex_none().font_semibold().child(String(count)));
+        return shown ? row : machineSignals(row, t, { working, blocked });
+      })));
   }
 
   // Live sub-agents of `addr`, depth first, each with the tree lines in front of it.
@@ -349,6 +378,18 @@ export default class Agents extends View {
   render(cx) {
     const t = theme();
     if (props()?.sortMenu) return this.sortMenu(t);
+    const machineMenu = Boolean(props()?.machineMenu);
+    if (!machineMenu) {
+      // Popups have their own storage scope. The owning panel persists the
+      // one-shot update under its original localStorage key.
+      const update = shared(MACHINE_MENU_UPDATE_KEY);
+      if (update && update.owner === this.machineMenuOwner) {
+        this.hiddenMachines = hiddenMachineSet(update.hidden);
+        try { localStorage.setItem(HIDDEN_MACHINES_KEY, JSON.stringify([...this.hiddenMachines])); }
+        catch { /* Retain the selection in memory when the write fails. */ }
+        setShared(MACHINE_MENU_UPDATE_KEY, null);
+      }
+    }
     const width = sidebarWidth();
     const collapsed = width < 160;
     const spacesBlock = collapsed ? null : find(layout(), "spaces");
@@ -360,10 +401,14 @@ export default class Agents extends View {
     const spaceList = spaces();
     const spaceById = new Map(spaceList.map((s) => [s.id, s]));
     const machineOrder = shared(MACHINE_ORDER_KEY);
+    let kids = new Map(list.map((a) => [a.address, this.tree(all, a.address)]));
+    const chips = machineChips(list, kids, this.listed, spaceById, machineOrder);
+    const machines = chips.map(chip => chip.machine);
+    const hidden = effectiveHiddenMachines(machines, this.hiddenMachines);
+    if (machineMenu) return this.machineMenu(t, chips, machines, hidden);
     this.migratePins(all);
     const shown = focused()?.agent;
     const now = Date.now();
-    let kids = new Map(list.map((a) => [a.address, this.tree(all, a.address)]));
     const observed = new Map(this.listed);
     for (const subs of kids.values()) {
       for (const { t: child } of subs) {
@@ -372,9 +417,6 @@ export default class Agents extends View {
       }
     }
     this.track(observed, now);
-    const chips = machineChips(list, kids, this.listed, spaceById, machineOrder);
-    const machines = chips.map(chip => chip.machine);
-    const hidden = effectiveHiddenMachines(machines, this.hiddenMachines);
     if (hidden.size) {
       list = filterMachineAgents(list, spaceById, hidden);
       const visibleTerminals = filterMachineAgents(all, spaceById, hidden);
@@ -648,8 +690,10 @@ export default class Agents extends View {
             .flex_none()
             .items_center()
             .justify_between()
-            .child(div().text_size(11.5).font_medium().text_color(t.dim).child("Agents"))
-            .child(h_flex().items_center().gap(10)
+            .child(h_flex().min_w(0).gap(6).items_center()
+              .child(div().flex_none().text_size(11.5).font_medium().text_color(t.dim).child("Agents"))
+              .when(chips.length >= 2, (el) => el.child(this.machineFilterButton(t, chips, hidden))))
+            .child(h_flex().flex_none().items_center().gap(10)
               .when(Boolean(spacesBlock), el => el.child(div()
                 .id("ag-toggle-spaces")
                 .text_color(spacesHidden === true ? t.dim : t.muted)
@@ -671,7 +715,6 @@ export default class Agents extends View {
             ),
         ),
       )
-      .when(!collapsed && chips.length >= 2, (el) => el.child(this.machinePicker(t, chips, machines, hidden, width)))
       .when(list.length === 0 && !collapsed, (el) =>
         el.child(div().px(12).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
       )

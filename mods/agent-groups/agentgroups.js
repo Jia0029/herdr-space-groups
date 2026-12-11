@@ -64,6 +64,18 @@ export function effectiveHiddenMachines(machines, hidden) {
   return effective;
 }
 
+export function machineFilterSummary(chips, hidden) {
+  const visible = chips.filter(chip => !hidden.has(chip.machine));
+  const label = visible.length === chips.length ? "All"
+    : visible.length === 1 ? visible[0].machine ?? "This computer"
+    : `${visible.length}/${chips.length}`;
+  return {
+    label,
+    working: chips.some(chip => hidden.has(chip.machine) && chip.working),
+    blocked: chips.some(chip => hidden.has(chip.machine) && chip.blocked),
+  };
+}
+
 export function toggleHiddenMachine(machines, hidden, machine) {
   if (!machines.includes(machine)) return null;
   const next = new Set(effectiveHiddenMachines(machines, hidden));

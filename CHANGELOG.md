@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1
+
+- Move the machine filter into the Agents toolbar and keep its menu open
+  for multiple selections. Show hidden-machine activity on the toolbar button.
+
 ## 0.8.0
 
 - Add per-client machine filters with top-level conversation counts in Agents.

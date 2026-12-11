@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { countGroupStatuses, effectiveHiddenMachines, exceedsDragThreshold, filterMachineAgents, groupAgents, groupBadgeColor, groupFrameColor, groupHeadingBackground, groupHeadingLayout, groupMoveApplied, hasNewAttention, machineChips, machineSections, orderMachines, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, toggleHiddenMachine, trackAgentState } from "../mods/agent-groups/agentgroups.js";
+import { countGroupStatuses, effectiveHiddenMachines, exceedsDragThreshold, filterMachineAgents, groupAgents, groupBadgeColor, groupFrameColor, groupHeadingBackground, groupHeadingLayout, groupMoveApplied, hasNewAttention, machineChips, machineFilterSummary, machineSections, orderMachines, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, toggleHiddenMachine, trackAgentState } from "../mods/agent-groups/agentgroups.js";
 import { orderMachines as orderSpaceMachines } from "../mods/space-groups/groups.js";
 
 const space = (id, name, { machine = null, named = true } = {}) => ({ id, name, machine, named });
@@ -115,6 +115,18 @@ test("Agents 最后一台显示机器离线时临时显示一台，不改离线�
   assert.equal(toggleHiddenMachine(["mini", null], hidden, "mini"), null);
   assert.deepEqual(toggleHiddenMachine(["mini", null], hidden, null), new Set(["offline"]));
   assert.deepEqual(hidden, new Set(["offline", "mini", null]));
+});
+
+test("Agents 标题筛选按钮概括可见机器，并保留隐藏机器的状态", () => {
+  const chips = [{ machine: "mini", working: true }, { machine: "vps", blocked: true }, { machine: null }];
+  assert.deepEqual(machineFilterSummary(chips, new Set(["offline"])),
+    { label: "All", working: false, blocked: false });
+  assert.deepEqual(machineFilterSummary(chips, new Set([null, "vps"])),
+    { label: "mini", working: false, blocked: true });
+  assert.deepEqual(machineFilterSummary(chips, new Set(["mini", "vps"])),
+    { label: "This computer", working: true, blocked: true });
+  assert.deepEqual(machineFilterSummary(chips, new Set(["mini"])),
+    { label: "2/3", working: true, blocked: false });
 });
 
 test("Agents 标题统计顶层的工作中和未查看完成，忽略其他状态", () => {
