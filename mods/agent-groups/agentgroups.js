@@ -28,6 +28,55 @@ export function agentMachine(agent, space) {
   return slash < 0 ? null : agent.address.slice(0, slash);
 }
 
+export function machineChips(agents, kids, listed, spaceById, savedOrder) {
+  const machines = new Map();
+  for (const agent of agents) {
+    const machine = agentMachine(agent, spaceById.get(agent.space));
+    if (!machines.has(machine)) machines.set(machine, new Map());
+    machines.get(machine).set(agent.address, agent);
+  }
+  return orderMachines(machines.keys(), savedOrder).map(machine => {
+    const members = machines.get(machine);
+    const nested = new Set();
+    let working = false, blocked = false;
+    for (const agent of members.values()) {
+      working ||= agent.status === "working";
+      blocked ||= agent.status === "blocked";
+      for (const { t: kid } of kids.get(agent.address) ?? []) {
+        if (kid.state !== "live" || kid.address === agent.address) continue;
+        if (agentMachine(kid, spaceById.get(kid.space)) !== machine) continue;
+        nested.add(kid.address);
+        const status = kidStatus(kid, listed);
+        working ||= status === "working";
+        blocked ||= status === "blocked";
+      }
+    }
+    const count = [...members.keys()].filter(address => !nested.has(address)).length;
+    return { machine, count, working, blocked };
+  });
+}
+
+export function effectiveHiddenMachines(machines, hidden) {
+  if (!machines.length || machines.some(machine => !hidden.has(machine))) return hidden;
+  // Keep the list usable when the last visible machine disconnects.
+  const effective = new Set(hidden);
+  effective.delete(machines[0]);
+  return effective;
+}
+
+export function toggleHiddenMachine(machines, hidden, machine) {
+  if (!machines.includes(machine)) return null;
+  const next = new Set(effectiveHiddenMachines(machines, hidden));
+  if (next.delete(machine)) return next;
+  if (!machines.some(other => other !== machine && !next.has(other))) return null;
+  next.add(machine);
+  return next;
+}
+
+export function filterMachineAgents(agents, spaceById, hidden) {
+  return agents.filter(agent => !hidden.has(agentMachine(agent, spaceById.get(agent.space))));
+}
+
 export function machineSections(groups, saved) {
   const buckets = new Map();
   for (const group of groups) {

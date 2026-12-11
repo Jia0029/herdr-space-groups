@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0
+
+- Add per-client machine filters with top-level conversation counts in Agents.
+  Hidden machines keep working and needs-attention indicators on their chips.
+
 ## 0.7.1
 
 - Count each top-level conversation once in group badges. Working descendants

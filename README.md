@@ -144,6 +144,14 @@ multiple top-level agent rows in the group. Automatic and unprefixed space names
 keep one group per space. Priority, pinned agents, sub-agent trees,
 remote machine labels and the compact rail work as in the built-in panel.
 
+When agents span multiple machines, the wide panel shows a machine picker
+under its toolbar in both sort modes. Each chip shows a top-level conversation
+count. Filled chips are visible, and outlined chips are hidden. Click to
+toggle a machine. At least one available machine stays visible. Hidden chips
+still show a blue spinner for working agents and a red marker for agents
+that need you. The filter also applies to Pinned and the compact rail. It
+is saved separately on each client, and new machines appear by default.
+
 In the wide **Grouped by space** view, drag a group heading to another
 heading on the same machine. The upper half inserts before the target
 group and the lower half inserts after it. The insertion line appears just
@@ -221,6 +229,9 @@ Windows 的 Herdr 主目录默认为 `%USERPROFILE%\.config\herdr-app`。如果�
 可选的 `agent-groups` 替换下方 Agents 面板。选择 **Grouped by space** 后，
 同一台机器上「学习·anki」和「学习·阅读」里的 Agent 归入「学习」组，行内显示短名。
 同一空间在组内有多条顶层 Agent 行时，保留副标题以便区分。
+有多台机器的对话时，宽栏两种排序模式均显示机器选择条，数字是各机器的顶层对话数。
+实心表示显示，空心表示隐藏，至少保留一台。隐藏机器的工作中和待处理状态仍显示在选择条上。
+筛选也适用于 Pinned 和窄轨道，每台客户端独立保存，新机器默认显示。
 宽栏内可拖动组标题到同机器另一组标题的上半区或下半区，调整整组空间的顺序。没有 Agent
 的同组空间也会随组移动，空间名称不变。Pinned、Priority 和窄栏没有这个拖动操作。
 宽栏 Grouped 视图中，每个组（含 Pinned）各用一个圆角框，标题栏贴着框顶。展开时

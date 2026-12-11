@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { countGroupStatuses, exceedsDragThreshold, groupAgents, groupBadgeColor, groupFrameColor, groupHeadingBackground, groupHeadingLayout, groupMoveApplied, hasNewAttention, machineSections, orderMachines, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, trackAgentState } from "../mods/agent-groups/agentgroups.js";
+import { countGroupStatuses, effectiveHiddenMachines, exceedsDragThreshold, filterMachineAgents, groupAgents, groupBadgeColor, groupFrameColor, groupHeadingBackground, groupHeadingLayout, groupMoveApplied, hasNewAttention, machineChips, machineSections, orderMachines, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, toggleHiddenMachine, trackAgentState } from "../mods/agent-groups/agentgroups.js";
 import { orderMachines as orderSpaceMachines } from "../mods/space-groups/groups.js";
 
 const space = (id, name, { machine = null, named = true } = {}) => ({ id, name, machine, named });
@@ -69,6 +69,53 @@ test("Agents 只为有多条顶层行的同一空间保留副标题", () => {
 
 const member = (address, status) => ({ address, status });
 const kid = (address, status, state = "live") => ({ t: { address, status, state } });
+
+test("Agents 机器选择条按顶层对话计数，分别报告工作中和需处理", () => {
+  const local = space("a", "本机");
+  const remote = space("mini/b", "远程", { machine: "mini" });
+  const parent = { ...agent("mini/parent", remote), status: "idle" };
+  const child = { ...agent("mini/child", remote), pinned: true, status: "working" };
+  const home = { ...agent("local", local), status: "done" };
+  const kids = new Map([
+    [parent.address, [kid("mini/child", "idle"), kid("mini/error", "error"), kid("exited", "working", "exited")]],
+    [home.address, [kid("local-exited", "working", "exited")]],
+  ]);
+  assert.deepEqual(machineChips([home, parent, child, parent], kids, new Map([[child.address, child.status]]),
+    index(local, remote), []), [
+    { machine: "mini", count: 1, working: true, blocked: true },
+    { machine: null, count: 1, working: false, blocked: false },
+  ]);
+});
+
+test("Agents 机器筛选排除隐藏机器上的普通和 Pinned 对话", () => {
+  const local = space("a", "本机");
+  const remote = space("mini/b", "远程", { machine: "mini" });
+  const home = { ...agent("home", local), pinned: true };
+  const main = agent("mini/main", remote);
+  const child = { address: "mini/missing-space", space: "missing", pinned: true };
+  const all = [home, main, child];
+  assert.deepEqual(filterMachineAgents(all, index(local, remote), new Set([null])), [main, child]);
+  assert.deepEqual(filterMachineAgents(all, index(local, remote), new Set(["mini"])), [home]);
+});
+
+test("Agents 最后一台在线可见机器不能隐藏，新机器默认显示", () => {
+  const hidden = new Set([null]);
+  assert.equal(toggleHiddenMachine(["mini", null], hidden, "mini"), null);
+  assert.deepEqual(toggleHiddenMachine(["mini", null], hidden, null), new Set());
+  assert.deepEqual(toggleHiddenMachine(["mini", null, "new"], hidden, "mini"), new Set([null, "mini"]));
+  assert.deepEqual(hidden, new Set([null]));
+  assert.equal(toggleHiddenMachine(["mini"], hidden, "offline"), null);
+});
+
+test("Agents 最后一台显示机器离线时临时显示一台，不改离线偏好", () => {
+  const hidden = new Set(["offline", "mini", null]);
+  assert.deepEqual(effectiveHiddenMachines(["mini", null], hidden), new Set(["offline", null]));
+  assert.deepEqual(effectiveHiddenMachines([null], hidden), new Set(["offline", "mini"]));
+  assert.deepEqual(effectiveHiddenMachines([], hidden), hidden);
+  assert.equal(toggleHiddenMachine(["mini", null], hidden, "mini"), null);
+  assert.deepEqual(toggleHiddenMachine(["mini", null], hidden, null), new Set(["offline"]));
+  assert.deepEqual(hidden, new Set(["offline", "mini", null]));
+});
 
 test("Agents 标题统计顶层的工作中和未查看完成，忽略其他状态", () => {
   const members = [

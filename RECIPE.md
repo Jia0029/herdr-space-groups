@@ -97,6 +97,13 @@ prefix on a machine. Its rows show the short space name and agent detail.
   agents and sub-agent trees retain their behavior. The local accent dot
   appears when a folded group has a new, still-current Done or Blocked
   state. Click the header to open the group and clear its fold time.
+- With agents on two or more machines, show a scrollable row of machine
+  chips under the wide toolbar in either sort mode. Count top-level
+  conversations, fill visible chips, and outline hidden ones. Hidden chips
+  retain separate working and needs-attention indicators. Save the hidden
+  machine choices in client-local storage and keep at least one available
+  machine visible. Apply the filter to Pinned, grouped badges, Priority,
+  and the compact rail.
 - Drag an Agents group heading in the wide Grouped by space view. Another
   heading on the same machine shows a line outside the top or bottom of its frame
   according to the pointer's position. All the source group's spaces

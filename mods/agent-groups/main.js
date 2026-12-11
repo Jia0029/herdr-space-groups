@@ -8,10 +8,11 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, notify } from "herdr";
-import { countGroupStatuses, exceedsDragThreshold, groupAgents, groupBadgeColor, groupFrameColor, groupHeadingBackground, groupHeadingLayout, groupMoveApplied, hasNewAttention, kidStatus, machineSections, MACHINE_ORDER_KEY, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, trackAgentState } from "./agentgroups.js";
+import { countGroupStatuses, effectiveHiddenMachines, exceedsDragThreshold, filterMachineAgents, groupAgents, groupBadgeColor, groupFrameColor, groupHeadingBackground, groupHeadingLayout, groupMoveApplied, hasNewAttention, kidStatus, machineChips, machineSections, MACHINE_ORDER_KEY, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, toggleHiddenMachine, trackAgentState } from "./agentgroups.js";
 
 const SORT_KEY = "agent-groups.sort";
 const FOLDED_KEY = "agent-groups.folded";
+const HIDDEN_MACHINES_KEY = "agent-groups.hidden-machines";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -105,6 +106,13 @@ export default class Agents extends View {
   init(_props, cx) {
     if (props()?.sortMenu) return;
     this.folded = new Set();
+    this.hiddenMachines = new Set();
+    try {
+      const saved = JSON.parse(localStorage.getItem(HIDDEN_MACHINES_KEY) ?? "[]");
+      if (Array.isArray(saved)) {
+        this.hiddenMachines = new Set(saved.filter(machine => machine === null || (typeof machine === "string" && machine.length)));
+      }
+    } catch { /* Keep the default when local storage is unavailable or invalid. */ }
     try { this.foldedAt = new Map(JSON.parse(localStorage.getItem(FOLDED_KEY) ?? "[]")); } catch { this.foldedAt = new Map(); }
     this.drag = null;
     // Each agent's last state and when it changed (ms), kept across restarts.
@@ -256,6 +264,39 @@ export default class Agents extends View {
     run("terminal.peek", { terminal: addr });
   }
 
+  machinePicker(t, chips, machines, hidden, width) {
+    const visibleCount = machines.filter(machine => !hidden.has(machine)).length;
+    const workingColor = groupBadgeColor(t, "working");
+    const border = groupFrameColor(t);
+    return h_flex().id("ag-machine-picker").w_full().min_w(0).h(32).flex_none()
+      .px(8).pb(4).gap(4).items_center().overflow_x_scrollbar()
+      .children(chips.map(({ machine, count, working, blocked }) => {
+        const label = machine ?? "This computer";
+        const shown = !hidden.has(machine);
+        const locked = shown && visibleCount === 1;
+        const action = locked ? "At least one machine must remain visible" : shown ? "Click to hide" : "Click to show";
+        const signals = !shown ? [working ? "Working" : "", blocked ? "Needs you" : ""].filter(Boolean) : [];
+        return h_flex().id(`ag-machine-chip-${JSON.stringify(machine)}`)
+          .h(22).max_w(Math.max(100, Math.min(180, width - 18))).flex_none().px(5).gap(4).items_center().rounded(6).border(1)
+          .border_color(shown ? t.accent : border).bg(shown ? t.accent : t.chrome)
+          .text_color(shown ? t.accent_foreground : t.muted).text_size(10.5)
+          .tooltip([`${label} · ${count}`, ...signals, action].join(" · "))
+          .when(!locked, (el) => el.cursor_pointer().on_click((_e, cx) => {
+            const next = toggleHiddenMachine(machines, this.hiddenMachines, machine);
+            if (!next) return;
+            this.hiddenMachines = next;
+            try { localStorage.setItem(HIDDEN_MACHINES_KEY, JSON.stringify([...next])); }
+            catch { /* Keep the selection for this view even if saving fails. */ }
+            cx.notify();
+          }))
+          .child(div().min_w(0).truncate().child(label))
+          .child(div().flex_none().font_semibold().child(String(count)))
+          .when(!shown && working, (el) => el.child(svg("mods/workspace-chrome/spinner.svg")
+            .size(10).flex_none().text_color(workingColor).spin(900)))
+          .when(!shown && blocked, (el) => el.child(div().flex_none().font_bold().text_color(t.blocked).child("!")));
+      }));
+  }
+
   // Live sub-agents of `addr`, depth first, each with the tree lines in front of it.
   tree(all, addr, lead = []) {
     const kids = all.filter((k) => k.parent === addr && k.state === "live");
@@ -316,10 +357,13 @@ export default class Agents extends View {
     let list = agents();
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     const all = terminals();
+    const spaceList = spaces();
+    const spaceById = new Map(spaceList.map((s) => [s.id, s]));
+    const machineOrder = shared(MACHINE_ORDER_KEY);
     this.migratePins(all);
     const shown = focused()?.agent;
     const now = Date.now();
-    const kids = new Map(list.map((a) => [a.address, this.tree(all, a.address)]));
+    let kids = new Map(list.map((a) => [a.address, this.tree(all, a.address)]));
     const observed = new Map(this.listed);
     for (const subs of kids.values()) {
       for (const { t: child } of subs) {
@@ -328,6 +372,14 @@ export default class Agents extends View {
       }
     }
     this.track(observed, now);
+    const chips = machineChips(list, kids, this.listed, spaceById, machineOrder);
+    const machines = chips.map(chip => chip.machine);
+    const hidden = effectiveHiddenMachines(machines, this.hiddenMachines);
+    if (hidden.size) {
+      list = filterMachineAgents(list, spaceById, hidden);
+      const visibleTerminals = filterMachineAgents(all, spaceById, hidden);
+      kids = new Map(list.map((a) => [a.address, this.tree(visibleTerminals, a.address)]));
+    }
     // A kept sub-agent (one with a pane) is in agents() too: where a tree shows
     // it, it gets no row of its own, unless it's pinned.
     const nested = new Set(collapsed ? [] : list.flatMap((a) => kids.get(a.address).map((s) => s.t.address)));
@@ -380,10 +432,8 @@ export default class Agents extends View {
     // otherwise read the same.
     // Read the pane snapshot once: every host read copies the whole list into JS.
     const leads = leadPanes(panes());
-    const spaceList = spaces();
-    const spaceById = new Map(spaceList.map((s) => [s.id, s]));
     const grouped = !byPriority && !collapsed;
-    const sections = grouped ? machineSections(groupAgents(rest, spaceById), shared(MACHINE_ORDER_KEY)) : [];
+    const sections = grouped ? machineSections(groupAgents(rest, spaceById), machineOrder) : [];
     const repeatedSpaces = grouped ? spacesWithMultipleAgents(rest) : new Set();
     const tabs = new Map(spaceList.flatMap(s => s.tabs).map(tab => [tab.id, tab]));
     const labels = new Map(list.map(a => {
@@ -621,6 +671,7 @@ export default class Agents extends View {
             ),
         ),
       )
+      .when(!collapsed && chips.length >= 2, (el) => el.child(this.machinePicker(t, chips, machines, hidden, width)))
       .when(list.length === 0 && !collapsed, (el) =>
         el.child(div().px(12).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
       )
