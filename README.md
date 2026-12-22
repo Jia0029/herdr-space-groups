@@ -7,6 +7,8 @@ space. Fold state is kept locally by Herdr for this mod copy.
 
 ![Spaces sidebar with one expanded group and one folded group](preview.png)
 
+The three components are [Spaces grouping](#naming), [Agents grouping](#agent-groups), and [quota display](#quota-display).
+
 ## Status
 
 This is a personal project with no maintenance guarantee, and issues are welcome.
@@ -133,6 +135,33 @@ node --test tests/
 ```
 
 Licensed under Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Quota display
+
+The optional `quota` mod adds labeled rings for Claude, Codex, and
+Antigravity beside the Herdr logo. Each ring shows five-hour usage. If
+Antigravity has no current five-hour window, the ring shows its shortest
+known window. Hover or click for two Chinese usage lines covering the
+five-hour and weekly windows.
+An empty gray ring marks stale or unavailable data, and a red dot beside
+a low ring means the weekly quota is exhausted.
+
+Copy `tools/quota/quota.py` to `~/.local/share/herdr-quota/` on the
+machine that runs the provider clients. Use its `claude` mode as the
+Claude Code `statusLine.command` to capture its quota fields. This mode
+prints a computer icon and the local hostname. The `collect`
+mode reads Claude and both Codex homes locally and sends a quota-only
+report. It runs the official Antigravity CLI at most once per hour in a
+bounded subprocess, with no scheduler installation.
+
+Install `mods/quota` in the Herdr app home. In your own
+`main-groups.json`, change only the `brand` block's content to use
+`"mod": "quota"` with props `"collector": "/path/to/quota.py"` and
+`"on": "source-machine"` (use the actual Herdr machine name, or omit `on`
+to use the local machine). Make the script
+executable and use the absolute path on the source machine. Herdr runs its
+`collect` mode every 45 seconds and keeps the last snapshot on a connection
+failure.
 
 ## Agent Groups
 

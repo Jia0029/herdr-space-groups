@@ -12,6 +12,14 @@ prefix on a machine. Its rows show the short space name and agent detail.
 
 ## What you see
 
+- In a custom layout, the optional `quota` mod occupies the sidebar's
+  existing brand block. It keeps the logo, search and sidebar controls
+  and inserts three quota cells between the logo and controls. Hover or
+  click a cell for two Chinese usage lines under the product name.
+  Use labeled vector rings for the five-hour windows with a shortest-known
+  fallback for Antigravity. Use orange at 80%, red at 95%, and an empty
+  gray ring for unavailable or stale data. Add a red dot when weekly
+  usage has reached 100% and the ring is at or below 25%.
 - A theme-colored sidebar starts with the existing 31 px Spaces toolbar and
   its new-space button. The list beneath scrolls vertically.
 - When another machine is known, 26 px machine headings separate this
@@ -120,6 +128,11 @@ prefix on a machine. Its rows show the short space name and agent detail.
 
 ## Built from
 
+- Pass the quota brand block the collector path and source machine in its
+  layout props. Run the collector every 45 seconds. Claude provides a
+  passive status-line snapshot. The collector reads both Codex log homes
+  and chooses the newer observation for the badge. Antigravity uses a
+  separate, bounded CLI refresh with an hour between attempts.
 - Clone the `main` layout and keep its node tree. Under
   `sidebar → sidebar-lists → spaces`, point the spaces block at
   `space-groups`. The mod has `place: "none"` and takes no props.

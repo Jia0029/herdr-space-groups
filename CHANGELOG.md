@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.9.4
+
+- Fetch Antigravity quota within the same collection request when due.
+  Bound the CLI call to five seconds so Herdr can receive the result before
+  its exec deadline.
+
+## 0.9.3
+
+- Expire abandoned Antigravity attempts, record sanitized failure summaries,
+  and preserve the one-hour interval between attempts.
+
+## 0.9.2
+
+- Keep quota details to two Chinese usage lines under the provider name.
+  Show the latest Codex reading and mark exhausted weekly usage.
+
+## 0.9.1
+
+- Replace text quotas with three labeled rings for the five-hour windows.
+  Add a weekly exhaustion dot when the short window ring is low.
+
+## 0.9.0
+
+- Add an optional quota display beside the Herdr logo for Claude, Codex, and
+  Antigravity. Show the tightest current window and open details from each cell.
+- Collect quotas from Claude Code status-line data, local Codex sessions, and
+  the official Antigravity CLI, with at least an hour between Antigravity attempts.
+
 ## 0.8.2
 
 - Add a toolbar button to collapse or expand all visible groups, including
