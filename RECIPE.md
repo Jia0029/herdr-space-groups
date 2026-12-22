@@ -97,6 +97,10 @@ prefix on a machine. Its rows show the short space name and agent detail.
   agents and sub-agent trees retain their behavior. The local accent dot
   appears when a folded group has a new, still-current Done or Blocked
   state. Click the header to open the group and clear its fold time.
+- In Grouped by space, the paired chevrons collapse all visible groups,
+  including Pinned. When every visible group is folded, the chevrons
+  reverse and the button expands them. Keep fold state for filtered-out
+  groups and keep the original timestamp of any group already folded.
 - With agents on two or more machines, put a dropdown button beside
   **Agents** in the wide toolbar in either sort mode. Show **All**, the
   sole visible machine's name, or the visible/available ratio. The menu

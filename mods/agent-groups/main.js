@@ -8,7 +8,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, notify } from "herdr";
-import { countGroupStatuses, effectiveHiddenMachines, exceedsDragThreshold, filterMachineAgents, groupAgents, groupBadgeColor, groupFrameColor, groupHeadingBackground, groupHeadingLayout, groupMoveApplied, hasNewAttention, kidStatus, machineChips, machineFilterSummary, machineSections, MACHINE_ORDER_KEY, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, toggleHiddenMachine, trackAgentState } from "./agentgroups.js";
+import { allGroupsFolded, countGroupStatuses, effectiveHiddenMachines, exceedsDragThreshold, filterMachineAgents, groupAgents, groupBadgeColor, groupFrameColor, groupHeadingBackground, groupHeadingLayout, groupMoveApplied, hasNewAttention, kidStatus, machineChips, machineFilterSummary, machineSections, MACHINE_ORDER_KEY, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, toggleHiddenMachine, toggleVisibleGroupFolds, trackAgentState } from "./agentgroups.js";
 
 const SORT_KEY = "agent-groups.sort";
 const FOLDED_KEY = "agent-groups.folded";
@@ -185,8 +185,28 @@ export default class Agents extends View {
   }
 
   foldGroup(id) {
-    this.foldedAt = toggleGroupFold(this.foldedAt, id, Date.now());
+    this.saveGroupFolds(toggleGroupFold(this.foldedAt, id, Date.now()));
+  }
+
+  saveGroupFolds(folded) {
+    this.foldedAt = folded;
     localStorage.setItem(FOLDED_KEY, JSON.stringify([...this.foldedAt]));
+  }
+
+  foldAllButton(t, ids) {
+    const expand = allGroupsFolded(this.foldedAt, ids);
+    const up = "mods/agent-groups/chevron-up.svg";
+    const down = "mods/workspace-chrome/chevron-down.svg";
+    return v_flex().id("ag-toggle-all-groups").w(14).h(18).flex_none()
+      .items_center().justify_center().text_color(t.dim).cursor_pointer()
+      .hover(s => s.text_color(t.foreground))
+      .tooltip(expand ? "Expand all groups" : "Collapse all groups")
+      .on_click((_e, cx) => {
+        this.saveGroupFolds(toggleVisibleGroupFolds(this.foldedAt, ids, Date.now()));
+        cx.notify();
+      })
+      .child(svg(expand ? up : down).size(9).flex_none())
+      .child(svg(expand ? down : up).size(9).flex_none().mt(-2));
   }
 
   trackGroupDrag(el, id) {
@@ -584,6 +604,8 @@ export default class Agents extends View {
       for (const section of sections) groups.push(...section.groups);
     }
     setAgentOrder((collapsed ? list : groups.flatMap((g) => g.members)).map((a) => a.address));
+    const foldableIds = grouped ? groups.map(g => g.id) : [];
+    const compactToolbar = foldableIds.length > 0 && width < 200;
 
     const frameColor = grouped ? groupFrameColor(t) : null;
     // Heading badges summarize the whole group, even when its rows are folded.
@@ -683,7 +705,7 @@ export default class Agents extends View {
       .when(!collapsed, (el) =>
         el.child(
           h_flex()
-            .px(16)
+            .px(compactToolbar ? 8 : 16)
             .h(41)
             .pt(14)
             .pb(5)
@@ -693,7 +715,7 @@ export default class Agents extends View {
             .child(h_flex().min_w(0).gap(6).items_center()
               .child(div().flex_none().text_size(11.5).font_medium().text_color(t.dim).child("Agents"))
               .when(chips.length >= 2, (el) => el.child(this.machineFilterButton(t, chips, hidden))))
-            .child(h_flex().flex_none().items_center().gap(10)
+            .child(h_flex().flex_none().items_center().gap(compactToolbar ? 5 : 10)
               .when(Boolean(spacesBlock), el => el.child(div()
                 .id("ag-toggle-spaces")
                 .text_color(spacesHidden === true ? t.dim : t.muted)
@@ -704,6 +726,7 @@ export default class Agents extends View {
                 .child(svg(spacesHidden === true
                   ? "mods/workspace-chrome/chevron-down.svg"
                   : "mods/agent-groups/chevron-up.svg").size(14))))
+              .when(foldableIds.length > 0, (el) => el.child(this.foldAllButton(t, foldableIds)))
               .child(div()
                 .id("ag-sort")
                 .text_size(11)

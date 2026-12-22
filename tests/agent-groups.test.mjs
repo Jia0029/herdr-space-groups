@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { countGroupStatuses, effectiveHiddenMachines, exceedsDragThreshold, filterMachineAgents, groupAgents, groupBadgeColor, groupFrameColor, groupHeadingBackground, groupHeadingLayout, groupMoveApplied, hasNewAttention, machineChips, machineFilterSummary, machineSections, orderMachines, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, toggleHiddenMachine, trackAgentState } from "../mods/agent-groups/agentgroups.js";
+import { allGroupsFolded, countGroupStatuses, effectiveHiddenMachines, exceedsDragThreshold, filterMachineAgents, groupAgents, groupBadgeColor, groupFrameColor, groupHeadingBackground, groupHeadingLayout, groupMoveApplied, hasNewAttention, machineChips, machineFilterSummary, machineSections, orderMachines, planGroupMove, rowPlacement, spacesWithMultipleAgents, splitName, toggleGroupFold, toggleHiddenMachine, toggleVisibleGroupFolds, trackAgentState } from "../mods/agent-groups/agentgroups.js";
 import { orderMachines as orderSpaceMachines } from "../mods/space-groups/groups.js";
 
 const space = (id, name, { machine = null, named = true } = {}) => ({ id, name, machine, named });
@@ -69,6 +69,25 @@ test("Agents 只为有多条顶层行的同一空间保留副标题", () => {
 
 const member = (address, status) => ({ address, status });
 const kid = (address, status, state = "live") => ({ t: { address, status, state } });
+
+test("Agents 批量收起显示中的组（含 Pinned），保留既有及隐藏组的折叠时间", () => {
+  const folded = new Map([["shown", 10], ["hidden", 20]]);
+  const visible = ["shown", "new", "pinned"];
+  assert.equal(allGroupsFolded(folded, visible), false);
+  const next = toggleVisibleGroupFolds(folded, visible, 30);
+  assert.deepEqual(next, new Map([["shown", 10], ["hidden", 20], ["new", 30], ["pinned", 30]]));
+  assert.equal(allGroupsFolded(next, visible), true);
+  assert.deepEqual(folded, new Map([["shown", 10], ["hidden", 20]]));
+});
+
+test("Agents 批量展开只清除显示中各组的折叠记录，空组列表不改任何记录", () => {
+  const folded = new Map([["shown", 10], ["hidden", 20], ["pinned", 25]]);
+  assert.equal(allGroupsFolded(folded, []), false);
+  assert.deepEqual(toggleVisibleGroupFolds(folded, [], 30), folded);
+  const next = toggleVisibleGroupFolds(folded, ["shown", "pinned"], 30);
+  assert.deepEqual(next, new Map([["hidden", 20]]));
+  assert.equal(allGroupsFolded(next, ["shown", "pinned"]), false);
+});
 
 test("Agents 机器选择条按顶层对话计数，分别报告工作中和需处理", () => {
   const local = space("a", "本机");

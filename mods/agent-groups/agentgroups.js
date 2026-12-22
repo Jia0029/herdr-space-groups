@@ -322,6 +322,20 @@ export function toggleGroupFold(folded, id, now) {
   return next;
 }
 
+export function allGroupsFolded(folded, ids) {
+  return ids.length > 0 && ids.every(id => folded.has(id));
+}
+
+export function toggleVisibleGroupFolds(folded, ids, now) {
+  const expand = allGroupsFolded(folded, ids);
+  const next = new Map(folded);
+  for (const id of ids) {
+    if (expand) next.delete(id);
+    else if (!next.has(id)) next.set(id, now);
+  }
+  return next;
+}
+
 export function hasNewAttention(addresses, changed, foldedAt) {
   if (foldedAt === undefined) return false;
   return addresses.some((address) => {

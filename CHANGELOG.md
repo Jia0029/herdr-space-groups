@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.2
+
+- Add a toolbar button to collapse or expand all visible groups, including
+  Pinned, in Grouped by space.
+
 ## 0.8.1
 
 - Move the machine filter into the Agents toolbar and keep its menu open

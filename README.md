@@ -190,6 +190,10 @@ complete only if the top-level agent itself is Done. When space is tight
 from 160 px up, the badges retain their icons and
 counts and show the full text in tooltips.
 
+Use the paired-chevron button in the **Grouped by space** toolbar to collapse
+all visible groups, including Pinned. When all visible groups are folded,
+the button expands them. Fold choices for filtered-out groups are preserved.
+
 Fold a group to see its top-level member count and any existing blocked
 marker. A separate accent dot
 appears if an agent or a visible member's known descendant becomes
@@ -250,6 +254,8 @@ Windows 的 Herdr 主目录默认为 `%USERPROFILE%\.config\herdr-app`。如果�
 和窄轨道。徽章按顶层对话计数，同一组内按地址去重。顶层或任一存活后代在工作时，
 该对话计一次「工作中」。否则仅顶层自身为 Done 时计一次「完成」。
 空间不够时徽章显示图标和数字，悬停显示完整文字。
+**Grouped by space** 工具栏的双箭头可一键收起或展开可见组（含 Pinned）。
+机器筛选隐藏的组保留原折叠状态。
 折叠时保留成员数和 Blocked 的「!」。若有 Agent 或已知子 Agent 新进入 Done 或
 Blocked，标题会多一个小点，展开后清除。
 折叠和状态记录仅保存在当前客户端。安装时复制 `mods/agent-groups`，在克隆布局里把
